@@ -155,6 +155,22 @@ textarea:focus{outline:none;border-color:var(--accent)}
 .h-type{font-size:12px;background:var(--soft);border-radius:999px;padding:2px 10px;font-weight:700}
 .h-line{font-size:13px;color:var(--muted)}
 .empty{color:var(--muted);text-align:center;padding:24px 8px;font-size:14px}
+.ptop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ptop span{font-weight:800;font-variant-numeric:tabular-nums}
+.pbar{height:12px;border-radius:999px;background:var(--soft);overflow:hidden}
+.pbar div{height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .3s}
+.pbar.full div{background:var(--go)}
+.opts{display:grid;gap:8px}
+.opt{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:9px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:start;align-items:center}
+.opt .on{font-weight:800;font-size:14.5px}
+.opt .oa{grid-column:1;font-size:12.5px;color:var(--muted);line-height:1.6}
+.opt .op{grid-row:1 / span 2;grid-column:2;font-size:12.5px;font-weight:800;color:var(--accent);white-space:nowrap}
+.opt[aria-pressed="true"]{border-color:var(--fg);background:var(--fg);color:var(--bg)}
+.opt[aria-pressed="true"] .oa,.opt[aria-pressed="true"] .op{color:var(--bg)}
+.opt.minor{padding:6px 12px}
+.opt.minor .on{font-weight:700;font-size:13.5px;color:var(--muted)}
+.opt.minor[aria-pressed="true"] .on{color:var(--bg)}
+.rule{font-size:13px;background:var(--accent-soft);border-radius:10px;padding:8px 10px;line-height:1.7}
 @media (max-width:380px){.set{grid-template-columns:36px 1fr 1fr}.lights{grid-column:1 / -1;justify-content:flex-end}.legend{grid-template-columns:1fr}.d .dt{font-size:9.5px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -177,7 +193,8 @@ textarea:focus{outline:none;border-color:var(--accent)}
       <button class="nav" id="nextWeek" aria-label="هفته‌ی بعد">‹</button>
     </div>
     <div class="views" role="tablist">
-      <button id="tabToday" role="tab" aria-selected="true">برنامه‌ی روز</button>
+      <button id="tabToday" role="tab" aria-selected="true">تمرین</button>
+      <button id="tabFood" role="tab" aria-selected="false">غذا</button>
       <button id="tabHist" role="tab" aria-selected="false">سابقه</button>
     </div>
   </header>
@@ -204,6 +221,19 @@ textarea:focus{outline:none;border-color:var(--accent)}
         <div class="q"><label for="inNote">درد، مشکل یا هر چیزی که باید بدونم</label><textarea id="inNote" placeholder="مثلاً: کمی بدن‌درد پا"></textarea></div>
       </div>
     </section>
+  </main>
+
+  <main id="viewFood" hidden>
+    <section>
+      <h2>غذای این روز</h2>
+      <p class="hint">از هر وعده یکی رو بزن. عدد کنار هر گزینه پروتئین تقریبیه. همه‌ی گزینه‌های یک وعده هم‌ارزشن.</p>
+      <div class="card">
+        <div class="ptop"><b>پروتئین تا این‌جا</b><span id="pNow"></span></div>
+        <div class="pbar" role="progressbar" aria-label="پروتئین" aria-valuemin="0" aria-valuemax="160" id="pBar"><div id="pFill"></div></div>
+        <p class="hint" id="pHint"></p>
+      </div>
+    </section>
+    <div id="foodBody"></div>
   </main>
 
   <main id="viewHist" hidden>
@@ -360,6 +390,67 @@ window.__gymdb = (() => {
       {t:'کشش جلوی لگن (یک زانو روی زمین)', n:'۳۰ ثانیه هر طرف', d:60},
       {t:'حالت کودک (Child’s pose)', n:'۴۵ ثانیه', d:45}]
   };
+  /* ---------- food menu (nutrition/meal-plan.md) ---------- */
+  const P_TARGET = 150;
+  const MEALS = [
+    {k:'b', n:'صبحانه', when:'', opts:[
+      {id:'b1', n:'نیمرو یا املت گوجه', a:'۳ تخم‌مرغ + نون کف دست + گوجه و خیار', p:22},
+      {id:'b2', n:'صبحونه‌ی ایرانی پروتئینی', a:'۲ تخم‌مرغ آب‌پز + پنیر ۲ قوطی کبریت + ۲ گردو + نون کف دست', p:26},
+      {id:'b3', n:'ماست و میوه', a:'۱ کاسه ماست یونانی (~۲۰۰g) + ۱ مشت میوه + ۳ قاشق جو + ۲ گردو', p:24},
+      {id:'b4', n:'عدسی', a:'۱ کاسه عدسی + ۲ تخم‌مرغ آب‌پز + نون نصف کف دست', p:24},
+      {id:'b5', n:'عجله‌ای', a:'۱ لیوان شیر + ۱ اسکوپ وی + ۱ موز', p:32}
+    ], rule:'چای: حداکثر ۲ حبه قند.'},
+    {k:'l', n:'ناهار', when:'سفره‌ی خانواده', opts:[
+      {id:'l1', n:'چلو خورش', a:'۵–۶ قاشق برنج + گوشت و حبوبات خورش، نه روغن رویی', p:35},
+      {id:'l2', n:'چلو کباب یا جوجه', a:'۱ سیخ جوجه یا ۱٫۵ کوبیده + ۵–۶ قاشق برنج، بدون کره', p:45},
+      {id:'l3', n:'پلوی مخلوط + ماست یا ۲ تخم‌مرغ', a:'عدس/لوبیا/باقالی‌پلو، ۱٫۵ مشت + یه پروتئین کنارش', p:28},
+      {id:'l4', n:'فسنجون', a:'۴ قاشق برنج + گوشت یا مرغ + ۲ قاشق سس', p:32},
+      {id:'l5', n:'کتلت یا کوکو', a:'۲–۳ تکه + نون کف دست + سالاد زیاد', p:24},
+      {id:'l6', n:'آبگوشت', a:'گوشت و حبوبات (۲ کف دست) + نون کف دست', p:35},
+      {id:'l7', n:'ماکارونی + ماست یا ۲ تخم‌مرغ', a:'۱٫۵ مشت', p:26},
+      {id:'l8', n:'ماهی و سبزی‌پلو', a:'ماهی ۲ کف دست + ۵ قاشق پلو', p:40}
+    ], rule:'نصف بشقاب سالاد (اول این) · ۲ کف دست پروتئین · برنج یا نون، نه هر دو · دور دوم نه.'},
+    {k:'s', n:'میان‌وعده', when:'قبل یا بعد باشگاه', opts:[
+      {id:'s1', n:'شیر و موز', a:'۱ لیوان شیر + ۱ موز', p:9},
+      {id:'s2', n:'تخم‌مرغ و میوه', a:'۲ تخم‌مرغ آب‌پز + ۱ میوه', p:12},
+      {id:'s3', n:'پروتئین وی', a:'۱ اسکوپ با آب یا شیر', p:24},
+      {id:'s4', n:'ماست یونانی و عسل', a:'۱ کاسه + ۱ قاشق عسل', p:18},
+      {id:'s5', n:'نون و پنیر', a:'نون کف دست + پنیر ۲ قوطی کبریت + خیار', p:12},
+      {id:'s6', n:'نخودچی و دوغ', a:'۱ مشت نخودچی + ۱ لیوان دوغ', p:12}
+    ], rule:'ظهر باشگاه می‌ری؟ قبلش بخور. بعدازظهر می‌ری؟ بعدش. روز استراحت اختیاریه.'},
+    {k:'d', n:'شام', when:'۲ ساعت قبل خواب', opts:[
+      {id:'d1', n:'مرغ تابه‌ای یا گریل', a:'۲ کف دست + سالاد بزرگ + ۱ مشت سیب‌زمینی یا نون کف دست', p:42},
+      {id:'d2', n:'سالاد تن ماهی', a:'۱ قوطی تن + سبزیجات + ۱ قاشق روغن زیتون + نون کف دست', p:30},
+      {id:'d3', n:'املت و سالاد', a:'۳ تخم‌مرغ + سبزیجات + نون کف دست', p:21},
+      {id:'d4', n:'باقی‌مونده‌ی ناهار', a:'نصف برنج ناهار، گوشتش کامل + سالاد', p:32},
+      {id:'d5', n:'ماست و خیار و تخم‌مرغ', a:'۱ کاسه ماست و خیار + ۲ تخم‌مرغ + نون کف دست', p:22},
+      {id:'d6', n:'کباب تابه‌ای یا همبرگر خونگی', a:'۲ تکه + نون کف دست + سالاد، بدون مایونز', p:34},
+      {id:'d7', n:'خوراک لوبیا یا عدس + تخم‌مرغ', a:'۱ کاسه + ۲ تخم‌مرغ یا ۱ کاسه ماست', p:24}
+    ], rule:'گرسنه شدی بعد شام؟ خیار، ۱ لیوان شیر یا ماست.'},
+    {k:'sw', n:'سهمیه‌ی شیرینی', when:'فقط بعد از غذا', opts:[
+      {id:'sw1', n:'خرما و گردو', a:'۳ خرما + ۲ گردو', p:0},
+      {id:'sw2', n:'شکلات تلخ', a:'۲ مربع', p:0},
+      {id:'sw3', n:'شیرینی خامه‌ای', a:'۱ عدد کوچیک', p:0},
+      {id:'sw4', n:'شیرینی خشک', a:'۲ عدد کوچیک', p:0},
+      {id:'sw5', n:'گز یا سوهان', a:'۱ تکه', p:0},
+      {id:'sw6', n:'بستنی', a:'۱ اسکوپ کوچیک', p:0}
+    ], rule:'هوس بیرون از سهمیه؟ ۱ لیوان آب و ۱۰ دقیقه صبر. هنوز می‌خوای؟ ۱ میوه.'}
+  ];
+  const BOOSTS = [
+    {id:'x1', n:'۱ لیوان شیر یا دوغ', p:8},
+    {id:'x2', n:'۱ کاسه ماست کنار غذا', p:10},
+    {id:'x3', n:'۲ تخم‌مرغ آب‌پز', p:12},
+    {id:'x4', n:'۱ اسکوپ وی', p:24},
+    {id:'x5', n:'یه کف دست گوشت یا مرغ اضافه', p:22}
+  ];
+  const OPT_BY_ID = {}; for (const m of MEALS) for (const o of m.opts) OPT_BY_ID[o.id] = Object.assign({meal: m.k}, o);
+  const proteinOf = s => {
+    let t = 0;
+    for (const m of MEALS) { const o = OPT_BY_ID[(s.meals || {})[m.k]]; if (o) t += o.p; }
+    for (const b of BOOSTS) if ((s.boosts || []).includes(b.id)) t += b.p;
+    return t;
+  };
+
   const TYPES = [{id:'A', n:'A'}, {id:'B', n:'B'}, {id:'C', n:'C'}, {id:'cardio', n:'هوازی'}, {id:'rest', n:'استراحت'}];
   const TYPE_FA = {A:'جلسه A', B:'جلسه B', C:'جلسه C', cardio:'هوازی', rest:'استراحت'};
   const CARDIO_KINDS = [{id:'incline', n:'تردمیل سربالایی'}, {id:'bike', n:'دوچرخه'}, {id:'stairs', n:'پله'}];
@@ -424,7 +515,7 @@ window.__gymdb = (() => {
   const targetText = () => (wk === 1 ? 'سبزِ رو به زرد (فقط تکرار آخر یه کم سخت بشه) و فقط ۲ ست' : 'زرد (۲ تا ۳ تکرار آخر سخت، فرم تمیز)');
 
   /* ---------- state ---------- */
-  const blank = () => ({date: DATE, type: planned(D), week: wk, ex: {}, warm: [], cool: [],
+  const blank = () => ({date: DATE, type: planned(D), week: wk, ex: {}, warm: [], cool: [], meals: {}, boosts: [],
     cardio: {kind: dow === 0 ? 'incline' : 'bike', min: null},
     weight: null, waist: null, steps: null, protein: null, sweets: null, feel: null, note: ''});
   let state, touched = false;
@@ -445,6 +536,7 @@ window.__gymdb = (() => {
 
   function fromLog(l) {
     return Object.assign(blank(), l, {ex: JSON.parse(JSON.stringify(l.ex || {})), warm: (l.warm || []).slice(), cool: (l.cool || []).slice(),
+      meals: Object.assign({}, l.meals || {}), boosts: (l.boosts || []).slice(),
       cardio: Object.assign(blank().cardio, l.cardio || {})});
   }
   function loadState() {
@@ -711,7 +803,8 @@ window.__gymdb = (() => {
   function record() {
     const r = {date: DATE, type: state.type, planned: planned(D), week: wk, savedAt: new Date().toISOString(),
       weight: state.weight, waist: state.waist, steps: state.steps, protein: state.protein, sweets: state.sweets, feel: state.feel,
-      note: (state.note || '').slice(0, 2000), warm: (state.warm || []).map(Boolean), cool: (state.cool || []).map(Boolean)};
+      note: (state.note || '').slice(0, 2000), warm: (state.warm || []).map(Boolean), cool: (state.cool || []).map(Boolean),
+      meals: Object.assign({}, state.meals || {}), boosts: (state.boosts || []).slice(), proteinEst: proteinOf(state)};
     if (isStrength(state.type)) {
       r.ex = {};
       for (const ex of EX[state.type]) {
@@ -738,6 +831,9 @@ window.__gymdb = (() => {
     }
     if (r.cardio) L.push(`  ${CARDIO_KINDS.find(k => k.id === r.cardio.kind)?.n || ''} ${r.cardio.min ?? '?'} دقیقه`);
     if (cList.length) L.push(`  سرد کردن: ${r.cool.filter(Boolean).length}/${cList.length}`);
+    const food = MEALS.map(m => { const o = OPT_BY_ID[r.meals[m.k]]; if (r.meals[m.k] === 'other') return `${m.n}: چیز دیگه`; if (r.meals[m.k] === 'skip') return `${m.n}: نخوردم`; return o ? `${m.n}: ${o.n}` : null; }).filter(Boolean);
+    const bst = BOOSTS.filter(b => r.boosts.includes(b.id)).map(b => b.n);
+    if (food.length || bst.length) L.push(`غذا: ${food.join(' · ')}${bst.length ? ' · اضافه: ' + bst.join('، ') : ''} (پروتئین تقریبی ${r.proteinEst}g)`);
     L.push(`قدم: ${r.steps ?? '—'}`);
     L.push(`پروتئین توی هر وعده: ${r.protein == null ? '—' : r.protein ? 'آره' : 'نه'}`);
     L.push(`شیرینی توی سهمیه: ${r.sweets == null ? '—' : r.sweets ? 'آره' : 'نه'}`);
@@ -786,6 +882,7 @@ window.__gymdb = (() => {
       if (l.weight != null) bits.push(`وزن ${fa(l.weight)}`);
       if (l.waist != null) bits.push(`کمر ${fa(l.waist)}`);
       if (l.steps != null) bits.push(`${fa(l.steps)} قدم`);
+      if (l.proteinEst) bits.push(`پروتئین ~${fa(l.proteinEst)}g`);
       if (l.cardio) bits.push(`${CARDIO_KINDS.find(k => k.id === l.cardio.kind)?.n || ''} ${l.cardio.min != null ? fa(l.cardio.min) + ' دقیقه' : ''}`);
       const lines = bits.length ? [bits.join(' · ')] : [];
       if (l.ex && EX[l.type]) for (const ex of EX[l.type]) {
@@ -802,15 +899,69 @@ window.__gymdb = (() => {
 
   /* ---------- tabs ---------- */
   function show(v) {
-    $('viewToday').hidden = v !== 'today'; $('viewHist').hidden = v !== 'hist';
+    $('viewToday').hidden = v !== 'today'; $('viewFood').hidden = v !== 'food'; $('viewHist').hidden = v !== 'hist';
     $('tabToday').setAttribute('aria-selected', String(v === 'today'));
+    $('tabFood').setAttribute('aria-selected', String(v === 'food'));
     $('tabHist').setAttribute('aria-selected', String(v === 'hist'));
     window.scrollTo({top: 0});
   }
   $('tabToday').addEventListener('click', () => show('today'));
+  $('tabFood').addEventListener('click', () => show('food'));
   $('tabHist').addEventListener('click', () => show('hist'));
 
-  function renderAll() { renderHeader(); renderChips(); renderSession(); fillDaily(); renderHist(); }
+  /* ---------- food view ---------- */
+  function paintProtein() {
+    const p = proteinOf(state);
+    $('pNow').textContent = `${fa(p)} از ${fa(P_TARGET)} گرم`;
+    $('pFill').style.width = Math.min(100, p / P_TARGET * 100) + '%';
+    $('pBar').classList.toggle('full', p >= P_TARGET);
+    $('pBar').setAttribute('aria-valuenow', String(p));
+    const left = P_TARGET - p;
+    $('pHint').textContent = p >= P_TARGET ? 'به هدف پروتئین امروز رسیدی.'
+      : left <= 30 ? `${fa(left)} گرم مونده. یکی از «پروتئین اضافه»‌های پایین کافیه.`
+      : 'وعده‌هایی که خوردی یا قراره بخوری رو انتخاب کن تا ببینی کجای راهی.';
+  }
+  function optBtn(id, title, amount, p, pressed, onclick, minor) {
+    return el('button', {class: 'opt' + (minor ? ' minor' : ''), id: 'opt-' + id, 'aria-pressed': String(!!pressed), onclick}, [
+      el('span', {class: 'on', text: title}),
+      amount ? el('span', {class: 'oa', text: amount}) : null,
+      p ? el('span', {class: 'op', text: `${fa(p)}g`}) : null
+    ]);
+  }
+  function renderFood() {
+    const box = $('foodBody'); box.replaceChildren();
+    if (!state.meals) state.meals = {};
+    if (!Array.isArray(state.boosts)) state.boosts = [];
+    for (const m of MEALS) {
+      const opts = el('div', {class: 'opts'});
+      const repaint = () => opts.querySelectorAll('.opt').forEach(b => b.setAttribute('aria-pressed', String(b.id === 'opt-' + state.meals[m.k] || b.id === `opt-${m.k}-${state.meals[m.k]}`)));
+      const pick = id => { state.meals[m.k] = state.meals[m.k] === id ? null : id; repaint(); paintProtein(); saveDraft(); };
+      for (const o of m.opts) opts.append(optBtn(o.id, o.n, o.a, o.p, state.meals[m.k] === o.id, () => pick(o.id)));
+      opts.append(optBtn(`${m.k}-other`, m.k === 'sw' ? 'بیشتر از سهمیه خوردم' : 'چیز دیگه‌ای خوردم (توی یادداشت بنویس)', '', 0, state.meals[m.k] === 'other', () => pick('other'), true));
+      opts.append(optBtn(`${m.k}-skip`, m.k === 'sw' ? 'امروز شیرینی نخوردم' : 'نخوردم', '', 0, state.meals[m.k] === 'skip', () => pick('skip'), true));
+      repaint();
+      box.append(el('section', {}, [
+        el('h2', {}, [document.createTextNode(m.n), m.when ? el('span', {class: 'dur', text: m.when}) : null]),
+        el('div', {class: 'card'}, [el('div', {class: 'rule', text: m.rule}), opts])
+      ]));
+    }
+    const bopts = el('div', {class: 'opts'});
+    for (const b of BOOSTS) {
+      bopts.append(optBtn(b.id, b.n, '', b.p, state.boosts.includes(b.id), e => {
+        const i = state.boosts.indexOf(b.id);
+        if (i >= 0) state.boosts.splice(i, 1); else state.boosts.push(b.id);
+        e.currentTarget.setAttribute('aria-pressed', String(i < 0));
+        paintProtein(); saveDraft();
+      }));
+    }
+    box.append(el('section', {}, [
+      el('h2', {}, [document.createTextNode('پروتئین اضافه'), el('span', {class: 'dur', text: 'هر چند تا لازم شد'})]),
+      el('div', {class: 'card'}, [el('p', {class: 'hint', text: 'اگه نوار بالا به ۱۵۰ نرسید، یکی‌دو تا از این‌ها رو به یه وعده اضافه کن.'}), bopts])
+    ]));
+    paintProtein();
+  }
+
+  function renderAll() { renderHeader(); renderChips(); renderSession(); fillDaily(); renderFood(); renderHist(); }
 
   setDate(TODAY_D);
 
@@ -825,7 +976,7 @@ window.__gymdb = (() => {
       logs = snap.docs.map(d => d.data()).filter(l => l && typeof l.date === 'string');
       byDate = {}; for (const l of logs) byDate[l.date] = l;
       const cur = byDate[DATE];
-      if (!touched && cur && cur.savedAt !== state.savedAt) { loadState(); renderChips(); renderSession(); fillDaily(); }
+      if (!touched && cur && cur.savedAt !== state.savedAt) { loadState(); renderChips(); renderSession(); fillDaily(); renderFood(); }
       renderHeader(); renderHist();
     }, () => { clearTimeout(slow); status('سابقه بارگذاری نشد. ذخیره رو امتحان کن یا گزارش رو کپی کن.'); });
   })();
