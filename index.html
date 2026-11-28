@@ -844,7 +844,21 @@ window.__gymdb = (() => {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     toast('فایل پشتیبان ذخیره شد');
+    try { localStorage.setItem('gymlog-lastBackup', new Date().toISOString()); } catch (e) {}
+    const b = document.getElementById('backupNag'); if (b) b.remove();
   });
+  // remind: backup is due when there are saved days and no backup in 7 days
+  try {
+    const logs = Object.keys(JSON.parse(localStorage.getItem('gymlog-logs') || '{}'));
+    const last = localStorage.getItem('gymlog-lastBackup');
+    const due = logs.length >= 3 && (!last || Date.now() - Date.parse(last) > 7 * 86400000);
+    if (due) {
+      const nag = document.createElement('section'); nag.id = 'backupNag';
+      nag.innerHTML = '<div class="card" style="border-color:var(--accent);background:var(--accent-soft)"><b>وقت پشتیبان‌گیریه</b><p class="hint" style="color:var(--fg)">یک هفته از آخرین پشتیبان گذشته. اطلاعاتت فقط توی همین گوشیه.</p><button class="btn primary" id="nagGo">برو به پشتیبان‌گیری</button></div>';
+      document.getElementById('viewToday').prepend(nag);
+      document.getElementById('nagGo').addEventListener('click', () => { document.getElementById('tabHist').click(); setTimeout(() => document.getElementById('btnExport').scrollIntoView({block: 'center'}), 50); });
+    }
+  } catch (e) {}
   document.getElementById('fileImport').addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
     try { const n = window.__gymdb.importAll(JSON.parse(await f.text())); toast(`پشتیبان برگشت (${n} روز)`); }
