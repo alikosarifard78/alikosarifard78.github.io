@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="fa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#18211D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="دفتر باشگاه">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}*{-webkit-tap-highlight-color:transparent}</style>
+<title>دفتر باشگاه</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&family=Lalezar&display=swap">
+<style>
+/* Layout: one-column gym logbook for a phone; sticky date bar with a Sat–Fri week strip, then the chosen day's flow (warm-up → main → cool-down), daily report, fixed save bar. */
+:root{
+  --bg:#EEF1EE; --card:#FFFFFF; --fg:#18211D; --muted:#5F6B65; --line:#D9DFDB; --soft:#E4E9E5;
+  --accent:#C98F00; --accent-ink:#1B1400; --accent-soft:#FBEFC9;
+  --go:#2B9457; --go-soft:#DDF1E4; --stop:#CC4335; --stop-soft:#F8DEDA;
+  --f-display:"Lalezar","Vazirmatn",Tahoma,sans-serif;
+  --f-body:"Vazirmatn",Tahoma,"Segoe UI",sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101513; --card:#18201C; --fg:#E7ECE9; --muted:#97A39D; --line:#2A3430; --soft:#1F2824;
+  --accent:#F0B429; --accent-ink:#1B1400; --accent-soft:#3A2F12;
+  --go:#4CC17D; --go-soft:#173326; --stop:#F06A5B; --stop-soft:#3B1C19; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#101513; --card:#18201C; --fg:#E7ECE9; --muted:#97A39D; --line:#2A3430; --soft:#1F2824;
+  --accent:#F0B429; --accent-ink:#1B1400; --accent-soft:#3A2F12;
+  --go:#4CC17D; --go-soft:#173326; --stop:#F06A5B; --stop-soft:#3B1C19; color-scheme:dark }
+
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.7}
+#app{direction:rtl;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 150px;max-width:620px;margin:0 auto}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px 10px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
+.top-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.day{font-family:var(--f-display);font-size:28px;line-height:1.1}
+.date{color:var(--muted);font-size:13px}
+.badge{background:var(--fg);color:var(--bg);border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.views{display:flex;gap:6px;background:var(--soft);padding:4px;border-radius:12px}
+.views button{flex:1;border:0;background:transparent;padding:6px 0;border-radius:9px;font-weight:700;color:var(--muted)}
+.views button[aria-selected="true"]{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgb(0 0 0 / .08)}
+
+.strip{display:flex;align-items:stretch;gap:4px}
+.nav{border:0;background:var(--soft);border-radius:10px;width:30px;flex:none;font-size:18px;font-weight:700;color:var(--muted)}
+.days{flex:1;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;min-width:0}
+.d{border:1.5px solid transparent;background:var(--card);border-radius:10px;padding:4px 0 5px;display:grid;justify-items:center;gap:0;line-height:1.35;position:relative;min-width:0}
+.d .dn{font-size:11px;color:var(--muted);font-weight:700}
+.d .dd{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.d .dt{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.d.strength .dt{color:var(--accent);font-weight:800}
+.d.off{opacity:.6}
+.d.today{border-color:var(--line)}
+.d[aria-pressed="true"]{background:var(--fg);border-color:var(--fg)}
+.d[aria-pressed="true"] .dn,.d[aria-pressed="true"] .dd,.d[aria-pressed="true"] .dt{color:var(--bg)}
+.d .dot{position:absolute;top:4px;left:5px;width:6px;height:6px;border-radius:50%;background:var(--go)}
+.backtoday{border:0;background:none;color:var(--accent);font-weight:700;font-size:13px;padding:0}
+
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:5px 15px;font-weight:700}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
+section{display:grid;gap:12px;margin-top:18px}
+h2{font-family:var(--f-display);font-weight:400;font-size:22px;margin:0;text-wrap:balance;display:flex;align-items:baseline;gap:10px}
+h2 .step{font-family:var(--f-body);font-size:12px;font-weight:800;color:var(--accent);letter-spacing:.02em}
+h2 .dur{font-family:var(--f-body);font-size:12.5px;font-weight:500;color:var(--muted);margin-inline-start:auto}
+.hint{color:var(--muted);font-size:13px;margin:0}
+
+.legend{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.lg{border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.5}
+.lg b{display:block;font-size:13.5px}
+.lg.g{background:var(--go-soft)} .lg.y{background:var(--accent-soft);outline:2px solid var(--accent)} .lg.r{background:var(--stop-soft)}
+.target{font-size:14px}
+.target strong{color:var(--fg)}
+
+.card{background:var(--card);border-radius:var(--r);padding:14px;display:grid;gap:10px;border:1px solid var(--line)}
+.ex-head{display:flex;gap:10px;align-items:flex-start}
+.num{font-family:var(--f-display);font-size:22px;color:var(--accent);line-height:1.2;min-width:20px}
+.ex-title{flex:1;min-width:0}
+.ex-name{font-weight:800;font-size:16.5px;line-height:1.45}
+.ex-meta{color:var(--muted);font-size:13px}
+.last{font-size:13px;background:var(--soft);border-radius:10px;padding:7px 10px;display:grid;gap:2px}
+.last .adv{font-weight:700}
+.adv.up{color:var(--go)} .adv.down{color:var(--stop)} .adv.keep{color:var(--accent)}
+details{font-size:13.5px;color:var(--muted)}
+summary{cursor:pointer;font-weight:700;color:var(--fg);font-size:13px}
+
+.check{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.check li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.check li:last-child{border-bottom:0}
+.check input{width:20px;height:20px;accent-color:var(--go);flex:none;margin:0}
+.check label{flex:1;min-width:0;display:grid;line-height:1.5;cursor:pointer}
+.check .it{font-weight:700;font-size:14.5px}
+.check .dose{font-size:12.5px;color:var(--muted)}
+.check li.ok .it{text-decoration:line-through;text-decoration-color:var(--go);color:var(--muted)}
+.play{border:1.5px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:700;flex:none}
+
+.sets{display:grid;gap:8px}
+.set{display:grid;grid-template-columns:44px 1fr 1fr auto;gap:8px;align-items:center}
+.set .lbl{font-size:12.5px;color:var(--muted);font-weight:700}
+.field{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden;min-width:0}
+.field input{border:0;background:transparent;width:100%;min-width:0;padding:8px 6px;text-align:center;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.field input:focus{outline:none}
+.field:focus-within{border-color:var(--accent)}
+.field span{font-size:11px;color:var(--muted);padding-inline:6px;white-space:nowrap}
+.lights{display:flex;gap:5px}
+.light{width:30px;height:30px;border-radius:50%;border:2px solid transparent;padding:0}
+.light.g{background:var(--go-soft);border-color:var(--go)} .light.y{background:var(--accent-soft);border-color:var(--accent)} .light.r{background:var(--stop-soft);border-color:var(--stop)}
+.light[aria-pressed="true"].g{background:var(--go)} .light[aria-pressed="true"].y{background:var(--accent)} .light[aria-pressed="true"].r{background:var(--stop)}
+.set.done .lbl{color:var(--fg)}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.q{display:grid;gap:5px;min-width:0}
+.q label,.q .qlbl{font-size:13px;font-weight:700}
+.q .field input{text-align:start;padding-inline:10px}
+.yn{display:flex;gap:6px}
+.yn button,.feel button,.kind button{flex:1;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:7px 0;font-weight:700}
+.yn button[aria-pressed="true"],.feel button[aria-pressed="true"],.kind button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.feel{display:flex;gap:6px}
+textarea{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;min-height:64px;resize:vertical}
+textarea:focus{outline:none;border-color:var(--accent)}
+.kind{display:flex;gap:6px;flex-wrap:wrap}
+.kind button{flex:1 1 30%}
+.big-note{font-size:14px;line-height:1.85;display:grid;gap:4px}
+.big-note b{color:var(--fg)}
+
+.bar{position:fixed;inset:auto 0 0 0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));direction:rtl}
+.bar-in{max-width:620px;margin:0 auto;display:flex;gap:8px;align-items:center}
+.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:800;font-size:15px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);flex:1}
+.btn.ghost{background:var(--soft);color:var(--fg)}
+.status{font-size:12px;color:var(--muted);text-align:center;max-width:620px;margin:6px auto 0}
+
+.timer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:7;background:var(--fg);color:var(--bg);border-radius:999px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;direction:rtl;box-shadow:0 6px 20px rgb(0 0 0 / .25);font-weight:700;white-space:nowrap}
+.timer .t{font-variant-numeric:tabular-nums;font-size:18px;min-width:52px;text-align:center}
+.timer button{border:0;border-radius:999px;background:var(--bg);color:var(--fg);padding:5px 12px;font-weight:700;font-size:13px}
+.timer.over{background:var(--go)}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(16px + env(safe-area-inset-top,0px));z-index:9;background:var(--fg);color:var(--bg);border-radius:12px;padding:10px 16px;font-weight:700;direction:rtl;max-width:calc(100% - 32px)}
+
+.hist{display:grid;gap:10px}
+.h-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.h-date{font-weight:800}
+.h-type{font-size:12px;background:var(--soft);border-radius:999px;padding:2px 10px;font-weight:700}
+.h-line{font-size:13px;color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:24px 8px;font-size:14px}
+@media (max-width:380px){.set{grid-template-columns:36px 1fr 1fr}.lights{grid-column:1 / -1;justify-content:flex-end}.legend{grid-template-columns:1fr}.d .dt{font-size:9.5px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+
+<div id="app">
+  <header class="top">
+    <div class="top-row">
+      <div>
+        <div class="day" id="dayName">امروز</div>
+        <div class="date"><span id="dateFa"></span> <button class="backtoday" id="backToday" hidden>برگرد به امروز</button></div>
+      </div>
+      <div class="badge" id="weekBadge">فاز ۱</div>
+    </div>
+    <div class="strip">
+      <button class="nav" id="prevWeek" aria-label="هفته‌ی قبل">›</button>
+      <div class="days" id="days"></div>
+      <button class="nav" id="nextWeek" aria-label="هفته‌ی بعد">‹</button>
+    </div>
+    <div class="views" role="tablist">
+      <button id="tabToday" role="tab" aria-selected="true">برنامه‌ی روز</button>
+      <button id="tabHist" role="tab" aria-selected="false">سابقه</button>
+    </div>
+  </header>
+
+  <main id="viewToday">
+    <section>
+      <div class="chips" id="chips"></div>
+      <p class="hint" id="sessionHint"></p>
+    </section>
+    <div id="sessionBody"></div>
+
+    <section>
+      <h2><span class="step" id="reportStep">گزارش</span>گزارش روز</h2>
+      <div class="card">
+        <div class="grid2">
+          <div class="q"><label for="inWeight">وزن صبح</label><div class="field"><input id="inWeight" inputmode="decimal" autocomplete="off" placeholder="مثلاً 95.4"><span>kg</span></div></div>
+          <div class="q"><label for="inSteps">قدم این روز</label><div class="field"><input id="inSteps" inputmode="numeric" autocomplete="off" placeholder="از گوشی"><span>قدم</span></div></div>
+        </div>
+        <div class="q" id="waistRow"><label for="inWaist">دور کمر (جمعه‌ها، هم‌سطح ناف)</label><div class="field"><input id="inWaist" inputmode="decimal" autocomplete="off" placeholder="مثلاً 109"><span>cm</span></div></div>
+        <p class="hint" id="stepHint"></p>
+        <div class="q"><span class="qlbl">پروتئین توی هر وعده بود؟</span><div class="yn" id="ynProtein"><button id="protY" data-v="1" aria-pressed="false">آره</button><button id="protN" data-v="0" aria-pressed="false">نه</button></div></div>
+        <div class="q"><span class="qlbl">شیرینی توی سهمیه موند؟</span><div class="yn" id="ynSweets"><button id="swY" data-v="1" aria-pressed="false">آره</button><button id="swN" data-v="0" aria-pressed="false">نه</button></div></div>
+        <div class="q"><span class="qlbl">حس امروز (۱ بد، ۵ عالی)</span><div class="feel" id="feel"></div></div>
+        <div class="q"><label for="inNote">درد، مشکل یا هر چیزی که باید بدونم</label><textarea id="inNote" placeholder="مثلاً: کمی بدن‌درد پا"></textarea></div>
+      </div>
+    </section>
+  </main>
+
+  <main id="viewHist" hidden>
+    <section>
+      <h2>روزهای ثبت‌شده</h2>
+      <p class="hint">هر روزی که «ذخیره» بزنی این‌جا میاد. اطلاعات فقط روی همین گوشیه؛ هر چند وقت یه بار پشتیبان بگیر. روی هر روز بزنی، بازش می‌کنه.</p>
+      <div class="hist" id="histList"><div class="empty">هنوز روزی ثبت نشده. بعد از اولین جلسه «ذخیره» رو بزن.</div></div>
+    </section>
+    <section>
+      <h2>پشتیبان</h2>
+      <div class="card">
+        <p class="hint">سابقه فقط توی همین گوشیه. اگه مرورگر پاک بشه یا گوشی عوض کنی، با فایل پشتیبان برمی‌گرده. هفته‌ای یه بار پشتیبان بگیر.</p>
+        <div class="bar-in">
+          <button class="btn ghost" id="btnExport" style="flex:1">گرفتن پشتیبان</button>
+          <label class="btn ghost" for="fileImport" style="flex:1;text-align:center;cursor:pointer">برگردوندن پشتیبان</label>
+          <input type="file" id="fileImport" accept="application/json,.json" hidden>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="timer" id="timer" hidden>
+  <span id="timerLbl">استراحت</span><span class="t" id="timerT">۰:۰۰</span>
+  <button id="timerAdd">+۳۰</button><button id="timerSkip">بسه</button>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<div class="bar">
+  <div class="bar-in">
+    <button class="btn primary" id="btnSave">ذخیره‌ی این روز</button>
+    <button class="btn ghost" id="btnCopy">کپی گزارش</button>
+  </div>
+  <div class="status" id="status">در حال وصل شدن…</div>
+</div>
+
+
+<script>
+/* phone-local store with the same tiny interface the page uses (doc().set, collection().orderBy().limit().onSnapshot) */
+window.__gymdb = (() => {
+  const KEY = 'gymlog-logs', subs = new Set();
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
+  const write = m => localStorage.setItem(KEY, JSON.stringify(m));
+  const meta = {fromCache: false, hasPendingWrites: false};
+  const snap = () => {
+    const docs = Object.values(read()).filter(d => d && typeof d.date === 'string')
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .map(d => ({id: d.date, exists: true, data: () => d, metadata: meta}));
+    return {docs, size: docs.length, empty: !docs.length, metadata: meta, docChanges: () => []};
+  };
+  const emit = () => { const s = snap(); subs.forEach(f => { try { f(s); } catch (e) {} }); };
+  const q = {orderBy() { return q; }, limit() { return q; },
+    onSnapshot(next) { subs.add(next); setTimeout(() => next(snap()), 0); return () => subs.delete(next); }};
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+  return {
+    doc(path) { const id = path.split('/')[1]; return {set: async d => { const m = read(); m[id] = d; write(m); emit(); }}; },
+    collection() { return q; },
+    exportAll() { return {app: 'gymlog', v: 1, exportedAt: new Date().toISOString(), logs: read()}; },
+    importAll(obj) {
+      if (!obj || obj.app !== 'gymlog' || typeof obj.logs !== 'object') throw new Error('bad file');
+      const m = read(); let n = 0;
+      for (const [k, d] of Object.entries(obj.logs)) {
+        if (!d || typeof d.date !== 'string') continue;
+        if (!m[k] || (d.savedAt || '') > (m[k].savedAt || '')) { m[k] = d; n++; }
+      }
+      write(m); emit(); return n;
+    }
+  };
+})();
+</script>
+<script>
+(() => {
+  /* ---------- program data (phase 1) ---------- */
+  const PHASE_START = new Date(2026, 10, 29); // Sun 2026-11-29 = week 1
+  const FIRST_A = new Date(2026, 10, 30);     // Mon 2026-11-30 = first session A
+  const EX = {
+    A: [
+      {k:'goblet', n:'اسکوات گابلت', s:3, lo:8, hi:12, w:'16–20 kg', rest:150, tip:'دمبل جلوی سینه. پاشنه روی زمین، سینه بالا، تا جایی پایین برو که کمرت گرد نشه.'},
+      {k:'db_bench', n:'پرس سینه دمبل تخت', s:3, lo:8, hi:12, w:'10 kg هر دست', rest:150, tip:'کتف‌ها جمع و پایین. دمبل تا کنار سینه بیاد.'},
+      {k:'cable_row', n:'قایقی سیم‌کش', s:3, lo:10, hi:12, w:'30–35 kg', rest:120, tip:'آرنج رو به عقب بکش، نه دست رو. آخر حرکت ۱ ثانیه مکث.'},
+      {k:'db_rdl', n:'ددلیفت رومانیایی دمبل', s:3, lo:10, hi:12, w:'14–18 kg هر دست', rest:120, tip:'باسن به عقب، زانو کمی خم، کمر صاف. کشش پشت پا رو حس کن.'},
+      {k:'lat_raise', n:'نشر جانب دمبل', s:3, lo:12, hi:15, w:'5 kg', rest:75, tip:'آروم بالا ببر، آرنج کمی خم، تا هم‌سطح شونه.'},
+      {k:'pushdown', n:'پشت بازو سیم‌کش (طناب)', s:2, lo:12, hi:15, w:'15–20 kg', rest:75, tip:'آرنج کنار بدن ثابت بمونه.'},
+      {k:'deadbug', n:'Dead Bug', s:3, lo:8, hi:8, w:'وزن بدن، ۸ تا هر طرف', rest:60, tip:'به پشت بخواب، کمر به زمین چسبیده. دست و پای مخالف رو آروم باز کن و برگرد.', bw:true}
+    ],
+    B: [
+      {k:'bb_rdl', n:'ددلیفت رومانیایی هالتر', s:3, lo:8, hi:10, w:'40 kg', rest:150, tip:'میله نزدیک پا سُر بخوره پایین. بالای حرکت باسن رو سفت کن.'},
+      {k:'lat_pd', n:'لت سیم‌کش از جلو', s:3, lo:10, hi:12, w:'30 kg', rest:120, tip:'سینه رو به میله، آرنج پایین و عقب.'},
+      {k:'incline_db', n:'پرس بالاسینه دمبل (۳۰ درجه)', s:3, lo:8, hi:12, w:'10 kg هر دست', rest:150, tip:'نیمکت حدود ۳۰ درجه. کتف‌ها جمع.'},
+      {k:'leg_press', n:'پرس پا', s:3, lo:10, hi:15, w:'70 kg', rest:150, tip:'پایین اومدن کنترل‌شده. کمر از صندلی جدا نشه.'},
+      {k:'db_ohp', n:'پرس سرشانه دمبل نشسته', s:2, lo:8, hi:12, w:'8–10 kg هر دست', rest:120, tip:'دنده‌ها پایین، کمر قوس زیاد نگیره.'},
+      {k:'leg_curl', n:'پشت پا دستگاه', s:3, lo:10, hi:15, w:'15–20 kg', rest:75, tip:'برگشت آروم، ۲ تا ۳ ثانیه.'},
+      {k:'cable_crunch', n:'کرانچ سیم‌کش', s:3, lo:12, hi:15, w:'35 kg', rest:75, tip:'ستون فقرات رو جمع کن، از باسن خم نشو.'}
+    ],
+    C: [
+      {k:'hack', n:'هاک اسکوات یا اسکوات اسمیت', s:3, lo:8, hi:12, w:'سبک شروع کن تا ست زرد بشه', rest:150, tip:'عمق کامل با کنترل.'},
+      {k:'db_row', n:'زیربغل تک‌دمبل خم', s:3, lo:10, hi:12, w:'16–20 kg', rest:120, tip:'یا روئینگ سینه‌خیز دستگاه. آرنج نزدیک بدن.'},
+      {k:'machine_press', n:'پرس سینه دستگاه', s:3, lo:10, hi:12, w:'با چراغ ست تنظیم کن', rest:120, tip:'کتف‌ها به پشتی چسبیده.'},
+      {k:'assist_pullup', n:'بارفیکس کمکی یا لت دست‌جمع', s:3, lo:8, hi:12, w:'—', rest:120, tip:'سینه بالا، آرنج به سمت پهلو.'},
+      {k:'leg_ext', n:'جلو پا دستگاه', s:2, lo:12, hi:15, w:'—', rest:75, tip:'بالای حرکت ۱ ثانیه مکث.'},
+      {k:'db_curl', n:'جلو بازو دمبل', s:3, lo:10, hi:12, w:'7.5–10 kg', rest:75, tip:'بدن تاب نخوره.'},
+      {k:'face_pull', n:'فیس‌پول سیم‌کش', s:2, lo:15, hi:15, w:'سبک', rest:60, tip:'طناب به سمت صورت، آرنج بالا. برای سرشانه‌ی پشتی و فرم بالاتنه.'},
+      {k:'pallof', n:'پالوف پرس', s:3, lo:10, hi:10, w:'سبک، ۱۰ تا هر طرف', rest:60, tip:'ضد چرخش. بدن رو ثابت نگه دار.'}
+    ]
+  };
+  const BIKE = {t:'دوچرخه یا پله، سبک', n:'۵ دقیقه؛ فقط گرم شی و عرق کمی بیاد', d:300};
+  const WALK = {t:'پیاده‌روی آروم روی تردمیل', n:'۵ دقیقه، بدون شیب', d:300};
+  const WARM = {
+    A: [BIKE,
+      {t:'چرخش لگن', n:'۱۰ تا هر طرف'},
+      {t:'اسکوات با وزن بدن', n:'۱۰ تا، آروم و عمیق'},
+      {t:'لانژ رو به عقب', n:'۵ تا هر پا'},
+      {t:'چرخش شونه + Band pull-apart', n:'۱۰ چرخش، ۱۵ کش'},
+      {t:'ست گرم‌کن اسکوات گابلت', n:'۸ تا با نصف وزنه، بعد ۵ تا با سه‌چهارم'}],
+    B: [BIKE,
+      {t:'گود مورنینگ بدون وزنه', n:'۱۰ تا؛ دست پشت سر، باسن عقب'},
+      {t:'پل باسن (Glute bridge)', n:'۱۰ تا، بالا ۲ ثانیه مکث'},
+      {t:'گربه-شتر', n:'۸ تا'},
+      {t:'چرخش شونه + لت سبک', n:'۱۰ چرخش، ۱۲ لت خیلی سبک'},
+      {t:'ست گرم‌کن ددلیفت رومانیایی', n:'۸ تا با میله‌ی خالی، بعد ۵ تا با سه‌چهارم وزنه'}],
+    C: [BIKE,
+      {t:'چرخش لگن', n:'۱۰ تا هر طرف'},
+      {t:'اسکوات با وزن بدن', n:'۱۰ تا'},
+      {t:'فیس‌پول خیلی سبک', n:'۱۵ تا'},
+      {t:'چرخش شونه', n:'۱۰ تا'},
+      {t:'ست گرم‌کن هاک اسکوات', n:'۸ تا خیلی سبک، بعد ۵ تا با سه‌چهارم'}],
+    cardio: [{t:'همون دستگاه با شدت خیلی سبک', n:'۵ دقیقه', d:300}],
+    rest: []
+  };
+  const COOL = {
+    A: [WALK,
+      {t:'کشش پشت پا', n:'۳۰ ثانیه هر پا', d:60},
+      {t:'کشش جلوی ران ایستاده', n:'۳۰ ثانیه هر پا', d:60},
+      {t:'کشش جلوی لگن (یک زانو روی زمین)', n:'۳۰ ثانیه هر طرف', d:60},
+      {t:'کشش سینه کنار دیوار', n:'۳۰ ثانیه هر طرف', d:60}],
+    B: [WALK,
+      {t:'کشش پشت پا', n:'۳۰ ثانیه هر پا', d:60},
+      {t:'کشش باسن خوابیده (پا روی زانو)', n:'۳۰ ثانیه هر طرف', d:60},
+      {t:'کشش زیربغل (دست به دستگاه، باسن عقب)', n:'۳۰ ثانیه', d:30},
+      {t:'حالت کودک (Child’s pose)', n:'۴۵ ثانیه، نفس عمیق', d:45}],
+    C: [WALK,
+      {t:'کشش جلوی ران ایستاده', n:'۳۰ ثانیه هر پا', d:60},
+      {t:'کشش جلوی لگن (یک زانو روی زمین)', n:'۳۰ ثانیه هر طرف', d:60},
+      {t:'کشش زیربغل (دست به دستگاه، باسن عقب)', n:'۳۰ ثانیه', d:30},
+      {t:'کشش سینه کنار دیوار', n:'۳۰ ثانیه هر طرف', d:60},
+      {t:'حالت کودک (Child’s pose)', n:'۴۵ ثانیه، نفس عمیق', d:45}],
+    cardio: [
+      {t:'همون دستگاه، خیلی آروم', n:'۳ تا ۵ دقیقه', d:240},
+      {t:'کشش ساق کنار دیوار', n:'۳۰ ثانیه هر پا', d:60},
+      {t:'کشش پشت پا', n:'۳۰ ثانیه هر پا', d:60},
+      {t:'کشش جلوی لگن (یک زانو روی زمین)', n:'۳۰ ثانیه هر طرف', d:60}],
+    rest: [
+      {t:'گربه-شتر', n:'۱۰ تا'},
+      {t:'کشش جلوی لگن (یک زانو روی زمین)', n:'۳۰ ثانیه هر طرف', d:60},
+      {t:'حالت کودک (Child’s pose)', n:'۴۵ ثانیه', d:45}]
+  };
+  const TYPES = [{id:'A', n:'A'}, {id:'B', n:'B'}, {id:'C', n:'C'}, {id:'cardio', n:'هوازی'}, {id:'rest', n:'استراحت'}];
+  const TYPE_FA = {A:'جلسه A', B:'جلسه B', C:'جلسه C', cardio:'هوازی', rest:'استراحت'};
+  const CARDIO_KINDS = [{id:'incline', n:'تردمیل سربالایی'}, {id:'bike', n:'دوچرخه'}, {id:'stairs', n:'پله'}];
+  const DAY_NAMES = ['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
+  const DAY_SHORT = ['ی','د','س','چ','پ','ج','ش'];
+
+  /* ---------- helpers ---------- */
+  const $ = id => document.getElementById(id);
+  const FA = '۰۱۲۳۴۵۶۷۸۹';
+  const fa = v => String(v).replace(/\d/g, d => FA[d]).replace(/\./g, '٫');
+  const num = s => {
+    if (s == null) return null;
+    const t = String(s).trim().replace(/[۰-۹]/g, d => FA.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g, '.');
+    if (!t) return null;
+    const n = parseFloat(t);
+    return isFinite(n) ? n : null;
+  };
+  const el = (tag, attrs = {}, kids = []) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'text') e.textContent = v;
+      else if (k === 'class') e.className = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v);
+    }
+    for (const c of [].concat(kids)) if (c) e.append(c);
+    return e;
+  };
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const dayDiff = (a, b) => Math.round((a - b) / 86400000);
+  const mmss = s => `${Math.floor(s / 60)}:${pad(s % 60)}`;
+  const faDate = (d, opts) => { try { return new Intl.DateTimeFormat('fa-IR-u-ca-persian', opts).format(d); } catch (e) { return fa(ymd(d)); } };
+  const COLOR_FA = {g:'سبز', y:'زرد', r:'قرمز'};
+  const COLOR_EMO = {g:'🟢', y:'🟡', r:'🔴'};
+  const isStrength = t => t === 'A' || t === 'B' || t === 'C';
+
+  const now = new Date();
+  const TODAY_D = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const TODAY = ymd(TODAY_D);
+
+  /* the plan for any date */
+  function planned(d) {
+    const w = d.getDay();
+    if (w === 6 || w === 1 || w === 3) {
+      if (d < FIRST_A) return 'rest';
+      let idx = 0;
+      for (let x = new Date(FIRST_A); x <= d; x = addDays(x, 1)) { const xw = x.getDay(); if (xw === 6 || xw === 1 || xw === 3) idx++; }
+      return 'ABC'[(idx - 1) % 3];
+    }
+    if (w === 0 || w === 2) return 'cardio';
+    return 'rest';
+  }
+  const weekOf = d => Math.floor(dayDiff(d, PHASE_START) / 7) + 1;
+
+  /* ---------- per-date context ---------- */
+  let D, DATE, dow, week, wk;
+  const setsFor = ex => (wk === 1 ? Math.min(2, ex.s) : ex.s);
+  const cardioMin = () => [30, 35, 40, 45][wk - 1];
+  const stepTarget = () => (wk <= 2 ? '۷٬۰۰۰' : '۸٬۰۰۰ تا ۱۰٬۰۰۰');
+  const targetText = () => (wk === 1 ? 'سبزِ رو به زرد (فقط تکرار آخر یه کم سخت بشه) و فقط ۲ ست' : 'زرد (۲ تا ۳ تکرار آخر سخت، فرم تمیز)');
+
+  /* ---------- state ---------- */
+  const blank = () => ({date: DATE, type: planned(D), week: wk, ex: {}, warm: [], cool: [],
+    cardio: {kind: dow === 0 ? 'incline' : 'bike', min: null},
+    weight: null, waist: null, steps: null, protein: null, sweets: null, feel: null, note: ''});
+  let state, touched = false;
+  let logs = [];       // newest first
+  let byDate = {};
+  let db = null;
+  let stripStart;      // Saturday of the visible week
+
+  const draftKey = () => 'gymlog-draft-' + DATE;
+  let draftT = null;
+  const saveDraft = () => {
+    touched = true; state.updatedAt = new Date().toISOString();
+    clearTimeout(draftT);
+    const key = draftKey(), snap = JSON.stringify(state);
+    draftT = setTimeout(() => { try { localStorage.setItem(key, snap); } catch (e) {} }, 300);
+  };
+  function readDraft(date) { try { const d = JSON.parse(localStorage.getItem('gymlog-draft-' + date) || 'null'); return d && d.date === date ? d : null; } catch (e) { return null; } }
+
+  function fromLog(l) {
+    return Object.assign(blank(), l, {ex: JSON.parse(JSON.stringify(l.ex || {})), warm: (l.warm || []).slice(), cool: (l.cool || []).slice(),
+      cardio: Object.assign(blank().cardio, l.cardio || {})});
+  }
+  function loadState() {
+    const draft = readDraft(DATE), log = byDate[DATE];
+    if (draft && (!log || (draft.updatedAt || '') > (log.savedAt || ''))) { state = Object.assign(blank(), draft); touched = true; }
+    else if (log) { state = fromLog(log); touched = false; }
+    else { state = blank(); touched = false; }
+  }
+
+  function setDate(d) {
+    clearTimeout(draftT);
+    if (state && touched) { try { localStorage.setItem(draftKey(), JSON.stringify(state)); } catch (e) {} }
+    D = d; DATE = ymd(d); dow = d.getDay(); week = weekOf(d); wk = Math.min(Math.max(week, 1), 4);
+    stripStart = addDays(d, -((dow + 1) % 7));
+    loadState();
+    renderAll();
+  }
+
+  function lastFor(key) {
+    for (const l of logs) {
+      if (l.date >= DATE) continue;
+      const sets = l.ex && l.ex[key];
+      if (Array.isArray(sets) && sets.some(s => s && (s.w != null || s.r != null))) return {date: l.date, sets};
+    }
+    return null;
+  }
+
+  /* ---------- header + week strip ---------- */
+  function renderHeader() {
+    $('dayName').textContent = DATE === TODAY ? `امروز، ${DAY_NAMES[dow]}` : DAY_NAMES[dow];
+    $('dateFa').textContent = faDate(D, {day: 'numeric', month: 'long', year: 'numeric'});
+    $('backToday').hidden = DATE === TODAY;
+    $('weekBadge').textContent = week < 1 ? 'قبل از شروع فاز ۱' : week > 4 ? 'بعد از فاز ۱' : `فاز ۱ · هفته‌ی ${fa(wk)}`;
+    $('stepHint').textContent = `هدف قدم این هفته: ${stepTarget()}. لازم نیست بری بیرون؛ گوشی خودش می‌شمره.`;
+    $('waistRow').hidden = dow !== 5;
+    const days = $('days'); days.replaceChildren();
+    for (let i = 0; i < 7; i++) {
+      const x = addDays(stripStart, i), xs = ymd(x), p = planned(x), log = byDate[xs];
+      const shown = log ? log.type : p;
+      const lbl = isStrength(shown) ? shown : shown === 'cardio' ? 'هوازی' : x.getDay() === 5 ? 'تعطیل' : 'استراحت';
+      const b = el('button', {class: 'd' + (isStrength(shown) ? ' strength' : '') + (shown === 'rest' ? ' off' : '') + (xs === TODAY ? ' today' : ''),
+        id: 'day-' + i, 'aria-pressed': String(xs === DATE), 'aria-label': `${DAY_NAMES[x.getDay()]} ${faDate(x, {day: 'numeric', month: 'long'})}، ${lbl}`,
+        onclick: () => setDate(x)}, [
+        el('span', {class: 'dn', text: DAY_SHORT[x.getDay()]}),
+        el('span', {class: 'dd', text: faDate(x, {day: 'numeric'})}),
+        el('span', {class: 'dt', text: lbl}),
+        log ? el('span', {class: 'dot', title: 'ثبت شده'}) : null
+      ]);
+      days.append(b);
+    }
+  }
+  $('prevWeek').addEventListener('click', () => setDate(addDays(D, -7)));
+  $('nextWeek').addEventListener('click', () => setDate(addDays(D, 7)));
+  $('backToday').addEventListener('click', () => setDate(TODAY_D));
+
+  /* ---------- session chips ---------- */
+  function renderChips() {
+    const box = $('chips'); box.replaceChildren();
+    for (const t of TYPES) {
+      box.append(el('button', {class: 'chip', id: 'chip-' + t.id, 'aria-pressed': String(state.type === t.id), text: t.n,
+        onclick: () => { state.type = t.id; saveDraft(); renderChips(); renderSession(); }}));
+    }
+    const p = planned(D);
+    const hint = $('sessionHint');
+    let msg = `برنامه‌ی این روز: ${TYPE_FA[p]}.`;
+    if (isStrength(p)) msg += ' اگه جلسه‌ی قبلی رو نرفتی، همونو بزن (از چیپ‌ها انتخاب کن).';
+    if (dow === 5) msg = 'جمعه باشگاه تعطیله. فقط وزن صبح، دور کمر و قدم‌ها.';
+    hint.textContent = msg;
+  }
+
+  /* ---------- flow pieces ---------- */
+  function checklist(items, key, step, title, dur) {
+    if (!items.length) return null;
+    if (!Array.isArray(state[key])) state[key] = [];
+    const ul = el('ul', {class: 'check'});
+    items.forEach((it, i) => {
+      const id = `${key}-${i}`;
+      const cb = el('input', {type: 'checkbox', id});
+      cb.checked = !!state[key][i];
+      const li = el('li', {class: cb.checked ? 'ok' : ''});
+      cb.addEventListener('change', () => { state[key][i] = cb.checked; li.classList.toggle('ok', cb.checked); saveDraft(); });
+      li.append(cb, el('label', {for: id}, [el('span', {class: 'it', text: it.t}), el('span', {class: 'dose', text: it.n})]));
+      if (it.d) li.append(el('button', {class: 'play', id: id + '-t', text: 'تایمر', onclick: () => startTimer(it.d, it.t.length > 14 ? 'زمان' : it.t)}));
+      ul.append(li);
+    });
+    return el('section', {}, [
+      el('h2', {}, [el('span', {class: 'step', text: step}), document.createTextNode(title), el('span', {class: 'dur', text: dur})]),
+      el('div', {class: 'card'}, [ul])
+    ]);
+  }
+
+  function adviceFrom(ex, last) {
+    const sets = last.sets.filter(s => s && s.r != null);
+    if (!sets.length) return null;
+    if (sets.some(s => s.c === 'r')) return {cls: 'down', t: 'دفعه‌ی قبل قرمز داشتی ← وزنه رو کم کن'};
+    if (sets.some(s => s.c === 'g')) return {cls: 'up', t: 'دفعه‌ی قبل سبز بود ← وزنه رو ببر بالا'};
+    if (sets.length >= setsFor(ex) && sets.every(s => s.r >= ex.hi)) return {cls: 'up', t: 'همه‌ی ست‌ها به سقف رسید ← وزنه رو ببر بالا'};
+    return {cls: 'keep', t: 'همین وزنه؛ سعی کن یکی‌دو تکرار بیشتر بزنی'};
+  }
+
+  function exCard(ex, i) {
+    if (!state.ex[ex.k]) state.ex[ex.k] = [];
+    const arr = state.ex[ex.k];
+    const n = setsFor(ex);
+    const last = lastFor(ex.k);
+    const range = ex.lo === ex.hi ? fa(ex.lo) : `${fa(ex.lo)}–${fa(ex.hi)}`;
+    const head = el('div', {class: 'ex-head'}, [
+      el('div', {class: 'num', text: fa(i + 1)}),
+      el('div', {class: 'ex-title'}, [
+        el('div', {class: 'ex-name', text: ex.n}),
+        el('div', {class: 'ex-meta', text: `${fa(n)} ست × ${range} تکرار · استراحت ${fa(mmss(ex.rest))}`})
+      ])
+    ]);
+    let lastBox;
+    if (last) {
+      const parts = last.sets.filter(s => s && (s.w != null || s.r != null)).map(s => `${s.w != null ? fa(s.w) + 'kg' : ''}${s.r != null ? '×' + fa(s.r) : ''}${s.c ? ' ' + COLOR_EMO[s.c] : ''}`);
+      const adv = adviceFrom(ex, last);
+      lastBox = el('div', {class: 'last'}, [el('div', {text: 'دفعه‌ی قبل: ' + parts.join('  ·  ')}), adv ? el('div', {class: 'adv ' + adv.cls, text: adv.t}) : null]);
+    } else {
+      lastBox = el('div', {class: 'last'}, [el('div', {text: 'وزنه‌ی شروع پیشنهادی: ' + ex.w})]);
+    }
+    const tip = el('details', {}, [el('summary', {text: 'نکته‌ی فرم'}), el('div', {text: ex.tip})]);
+    const sets = el('div', {class: 'sets'});
+    for (let s = 0; s < n; s++) {
+      if (!arr[s]) arr[s] = {w: null, r: null, c: null};
+      const cur = arr[s];
+      const prevW = !ex.bw && last && last.sets[s] && last.sets[s].w != null ? last.sets[s].w : null;
+      const row = el('div', {class: 'set' + (cur.c ? ' done' : '')});
+      const wIn = el('input', {id: `w-${ex.k}-${s}`, inputmode: 'decimal', autocomplete: 'off', placeholder: prevW != null ? fa(prevW) : (ex.bw ? '—' : 'وزنه'), 'aria-label': `وزنه‌ی ست ${s + 1}`});
+      if (cur.w != null) wIn.value = cur.w;
+      wIn.addEventListener('input', () => { cur.w = num(wIn.value); saveDraft(); });
+      const rIn = el('input', {id: `r-${ex.k}-${s}`, inputmode: 'numeric', autocomplete: 'off', placeholder: 'تکرار', 'aria-label': `تکرار ست ${s + 1}`});
+      if (cur.r != null) rIn.value = cur.r;
+      rIn.addEventListener('input', () => { cur.r = num(rIn.value); saveDraft(); });
+      const lights = el('div', {class: 'lights', role: 'group', 'aria-label': 'رنگ ست'});
+      for (const c of ['g', 'y', 'r']) {
+        lights.append(el('button', {class: 'light ' + c, id: `c-${ex.k}-${s}-${c}`, 'aria-pressed': String(cur.c === c), 'aria-label': COLOR_FA[c], title: COLOR_FA[c],
+          onclick: () => {
+            const was = cur.c;
+            cur.c = was === c ? null : c;
+            if (cur.c && cur.w == null && prevW != null) { cur.w = prevW; wIn.value = cur.w; }
+            if (cur.c && cur.r == null) { cur.r = ex.hi; rIn.value = cur.r; }
+            lights.querySelectorAll('.light').forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains(cur.c))));
+            row.classList.toggle('done', !!cur.c);
+            saveDraft();
+            if (cur.c && !was) startTimer(ex.rest, 'استراحت');
+          }}));
+      }
+      row.append(el('span', {class: 'lbl', text: `ست ${fa(s + 1)}`}),
+        el('div', {class: 'field'}, [wIn, el('span', {text: ex.bw ? '' : 'kg'})]),
+        el('div', {class: 'field'}, [rIn, el('span', {text: 'تا'})]),
+        lights);
+      sets.append(row);
+    }
+    return el('div', {class: 'card'}, [head, lastBox, sets, tip]);
+  }
+
+  function renderSession() {
+    const box = $('sessionBody'); box.replaceChildren();
+    const t = state.type;
+    if (isStrength(t)) {
+      box.append(checklist(WARM[t], 'warm', 'مرحله‌ی ۱', 'گرم کردن', 'حدود ۱۰ دقیقه'));
+      const main = el('section', {}, [
+        el('h2', {}, [el('span', {class: 'step', text: 'مرحله‌ی ۲'}), document.createTextNode(`تمرین اصلی، جلسه ${t}`), el('span', {class: 'dur', text: 'حدود ۵۰ دقیقه'})]),
+        el('div', {class: 'target'}, [document.createTextNode('رنگ هدف ست‌ها این هفته: '), el('strong', {text: targetText()})]),
+        el('div', {class: 'legend'}, [
+          el('div', {class: 'lg g'}, [el('b', {text: 'سبز'}), document.createTextNode('راحت بود ← وزنه بالا')]),
+          el('div', {class: 'lg y'}, [el('b', {text: 'زرد'}), document.createTextNode('آخرها سخت، فرم تمیز ← همینه')]),
+          el('div', {class: 'lg r'}, [el('b', {text: 'قرمز'}), document.createTextNode('نرسیدی یا فرم خراب ← وزنه پایین')])
+        ]),
+        el('p', {class: 'hint', text: 'به ترتیب شماره برو. بعد از هر ست وزنه و تکرار رو بنویس و رنگش رو بزن؛ تایمر استراحت خودش شروع می‌شه.'})
+      ]);
+      EX[t].forEach((ex, i) => main.append(exCard(ex, i)));
+      box.append(main);
+      box.append(checklist(COOL[t], 'cool', 'مرحله‌ی ۳', 'سرد کردن', 'حدود ۸ دقیقه'));
+      $('reportStep').textContent = 'مرحله‌ی ۴';
+    } else if (t === 'cardio') {
+      box.append(checklist(WARM.cardio, 'warm', 'مرحله‌ی ۱', 'گرم کردن', '۵ دقیقه'));
+      const c = state.cardio;
+      const kind = el('div', {class: 'kind'});
+      const paintKind = () => kind.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === c.kind)));
+      for (const k of CARDIO_KINDS) kind.append(el('button', {id: 'kind-' + k.id, 'data-v': k.id, text: k.n, onclick: () => { c.kind = k.id; paintKind(); saveDraft(); }}));
+      paintKind();
+      const minIn = el('input', {id: 'cardioMin', inputmode: 'numeric', autocomplete: 'off', placeholder: fa(cardioMin())});
+      if (c.min != null) minIn.value = c.min;
+      minIn.addEventListener('input', () => { c.min = num(minIn.value); saveDraft(); });
+      box.append(el('section', {}, [
+        el('h2', {}, [el('span', {class: 'step', text: 'مرحله‌ی ۲'}), document.createTextNode('هوازی Zone 2'), el('span', {class: 'dur', text: `${fa(cardioMin())} دقیقه`})]),
+        el('div', {class: 'card'}, [
+          el('div', {class: 'big-note'}, [
+            el('div', {}, [el('b', {text: `هدف: ${fa(cardioMin())} دقیقه‌ی پیوسته`})]),
+            el('div', {text: 'شدت: بتونی جمله‌ی کامل بگی، ولی آواز نه. ضربان تقریبی ۱۲۰ تا ۱۴۰.'}),
+            el('div', {text: 'تردمیل: شیب ۸ تا ۱۲٪، سرعت ۴٫۵ تا ۵٫۵، دستگیره رو نگیر. دوچرخه: مقاومت متوسط، ۷۰ تا ۸۰ دور. پله: آروم و پیوسته.'}),
+            el('div', {text: 'فعلاً دویدن نه.'})
+          ]),
+          el('div', {class: 'q'}, [el('span', {class: 'qlbl', text: 'چی زدی؟'}), kind]),
+          el('div', {class: 'q'}, [el('label', {for: 'cardioMin', text: 'چند دقیقه؟'}), el('div', {class: 'field'}, [minIn, el('span', {text: 'دقیقه'})])]),
+          el('button', {class: 'play', id: 'cardioTimer', text: `تایمر ${fa(cardioMin())} دقیقه`, onclick: () => startTimer(cardioMin() * 60, 'هوازی')})
+        ])
+      ]));
+      box.append(checklist(COOL.cardio, 'cool', 'مرحله‌ی ۳', 'سرد کردن', 'حدود ۷ دقیقه'));
+      $('reportStep').textContent = 'مرحله‌ی ۴';
+    } else {
+      box.append(el('section', {}, [el('div', {class: 'card'}, [el('div', {class: 'big-note'}, dow === 5
+        ? [el('b', {text: 'امروز باشگاه تعطیله.'}), el('div', {text: 'وزن صبح و دور کمر رو بگیر و قدم‌ها رو پر کن. اگه خواستی، حرکات کششی پایین رو توی خونه بزن.'})]
+        : [el('b', {text: 'امروز استراحته.'}), el('div', {text: 'اگه حال داشتی ۲۰ تا ۳۰ دقیقه هوازی خیلی سبک بزن (چیپ «هوازی» رو انتخاب کن). قدم‌ها رو فراموش نکن.'})])])]));
+      box.append(checklist(COOL.rest, 'cool', 'اختیاری', 'کشش سبک توی خونه', '۵ دقیقه'));
+      $('reportStep').textContent = 'گزارش';
+    }
+  }
+
+  /* ---------- daily inputs ---------- */
+  const NUMS = {inWeight: 'weight', inSteps: 'steps', inWaist: 'waist'};
+  for (const [id, k] of Object.entries(NUMS)) $(id).addEventListener('input', e => { state[k] = num(e.target.value); saveDraft(); });
+  function bindYN(boxId, key) {
+    const box = $(boxId);
+    const paint = () => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(state[key] === (b.dataset.v === '1'))));
+    box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      const v = b.dataset.v === '1'; state[key] = state[key] === v ? null : v; paint(); saveDraft();
+    }));
+    return paint;
+  }
+  const paintP = bindYN('ynProtein', 'protein'), paintS = bindYN('ynSweets', 'sweets');
+  const feelBox = $('feel');
+  const paintFeel = () => feelBox.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(state.feel === +b.dataset.v)));
+  for (let f = 1; f <= 5; f++) feelBox.append(el('button', {id: 'feel-' + f, 'data-v': f, text: fa(f), onclick: () => { state.feel = state.feel === f ? null : f; paintFeel(); saveDraft(); }}));
+  $('inNote').addEventListener('input', e => { state.note = e.target.value; saveDraft(); });
+  function fillDaily() {
+    for (const [id, k] of Object.entries(NUMS)) $(id).value = state[k] != null ? state[k] : '';
+    $('inNote').value = state.note || '';
+    paintP(); paintS(); paintFeel();
+  }
+
+  /* ---------- timer ---------- */
+  let tLeft = 0, tInt = null, audio = null;
+  function beep() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + .35);
+    } catch (e) {}
+    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+  }
+  function paintTimer() { $('timerT').textContent = fa(mmss(Math.max(tLeft, 0))); $('timer').classList.toggle('over', tLeft <= 0); }
+  function startTimer(sec, label) {
+    tLeft = sec; $('timerLbl').textContent = label || 'استراحت'; $('timer').hidden = false; paintTimer();
+    clearInterval(tInt);
+    tInt = setInterval(() => { tLeft--; paintTimer(); if (tLeft === 0) beep(); if (tLeft < -20) stopTimer(); }, 1000);
+    requestWake();
+  }
+  function stopTimer() { clearInterval(tInt); $('timer').hidden = true; }
+  $('timerSkip').addEventListener('click', stopTimer);
+  $('timerAdd').addEventListener('click', () => { tLeft = Math.max(tLeft, 0) + 30; paintTimer(); });
+  let wake = null;
+  async function requestWake() { try { if (!wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) {} }
+
+  /* ---------- toast / status ---------- */
+  let toastT;
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); }
+  const status = msg => { $('status').textContent = msg; };
+
+  /* ---------- record ---------- */
+  function record() {
+    const r = {date: DATE, type: state.type, planned: planned(D), week: wk, savedAt: new Date().toISOString(),
+      weight: state.weight, waist: state.waist, steps: state.steps, protein: state.protein, sweets: state.sweets, feel: state.feel,
+      note: (state.note || '').slice(0, 2000), warm: (state.warm || []).map(Boolean), cool: (state.cool || []).map(Boolean)};
+    if (isStrength(state.type)) {
+      r.ex = {};
+      for (const ex of EX[state.type]) {
+        const sets = (state.ex[ex.k] || []).slice(0, setsFor(ex)).map(s => ({w: s.w ?? null, r: s.r ?? null, c: s.c ?? null}));
+        if (sets.some(s => s.w != null || s.r != null || s.c)) r.ex[ex.k] = sets;
+      }
+    }
+    if (state.type === 'cardio') r.cardio = {kind: state.cardio.kind, min: state.cardio.min ?? null};
+    return r;
+  }
+
+  function reportText() {
+    const r = record();
+    const L = [`📅 ${DAY_NAMES[dow]} ${faDate(D, {day: 'numeric', month: 'long'})} (${DATE})`, `وزن صبح: ${r.weight ?? '—'}`];
+    if (r.waist != null) L.push(`دور کمر: ${r.waist}`);
+    L.push(`تمرین: ${TYPE_FA[r.type] || '—'}`);
+    const wList = isStrength(r.type) ? WARM[r.type] : r.type === 'cardio' ? WARM.cardio : [];
+    const cList = isStrength(r.type) ? COOL[r.type] : COOL[r.type] || [];
+    if (wList.length) L.push(`  گرم کردن: ${r.warm.filter(Boolean).length}/${wList.length}`);
+    if (r.ex) for (const ex of EX[r.type]) {
+      const sets = r.ex[ex.k]; if (!sets) continue;
+      const w = sets.find(s => s.w != null)?.w;
+      L.push(`  ${ex.n}${w != null ? ' ' + w : ''}: ${sets.map(s => (s.r ?? '?') + (s.c ? COLOR_EMO[s.c] : '')).join('، ')}`);
+    }
+    if (r.cardio) L.push(`  ${CARDIO_KINDS.find(k => k.id === r.cardio.kind)?.n || ''} ${r.cardio.min ?? '?'} دقیقه`);
+    if (cList.length) L.push(`  سرد کردن: ${r.cool.filter(Boolean).length}/${cList.length}`);
+    L.push(`قدم: ${r.steps ?? '—'}`);
+    L.push(`پروتئین توی هر وعده: ${r.protein == null ? '—' : r.protein ? 'آره' : 'نه'}`);
+    L.push(`شیرینی توی سهمیه: ${r.sweets == null ? '—' : r.sweets ? 'آره' : 'نه'}`);
+    L.push(`حس امروز: ${r.feel ?? '—'}${r.note ? ' — ' + r.note : ''}`);
+    return L.join('\n');
+  }
+
+  $('btnCopy').addEventListener('click', async () => {
+    const txt = reportText();
+    try { await navigator.clipboard.writeText(txt); toast('گزارش کپی شد؛ توی چت بفرست'); }
+    catch (e) {
+      const old = $('copyBox'); if (old) old.remove();
+      const ta = el('textarea', {readonly: 'readonly', id: 'copyTa'}); ta.value = txt; ta.style.minHeight = '200px';
+      const c = el('section', {id: 'copyBox'}, [el('h2', {text: 'متن گزارش'}), el('p', {class: 'hint', text: 'نگه دار و کپی کن.'}), ta]);
+      $('viewToday').append(c); ta.focus(); ta.select(); c.scrollIntoView();
+    }
+  });
+
+  let saving = false;
+  async function doSave() { const rec = record(); await db.doc('logs/' + DATE).set(rec); state.savedAt = rec.savedAt; }
+  $('btnSave').addEventListener('click', async () => {
+    if (!db) { toast('حافظه‌ی مرورگر در دسترس نیست؛ «کپی گزارش» رو بزن و توی چت بفرست'); return; }
+    if (saving) return;
+    saving = true; $('btnSave').textContent = 'در حال ذخیره…';
+    try {
+      try { await doSave(); }
+      catch (e) { if (e && e.code === 'unavailable') { await new Promise(r => setTimeout(r, 800 + Math.random() * 800)); await doSave(); } else throw e; }
+      try { localStorage.removeItem(draftKey()); } catch (e) {}
+      touched = false;
+      toast('ذخیره شد روی همین گوشی. حالا «کپی گزارش» رو برای مربی بفرست.');
+      status(`${DAY_NAMES[dow]} ذخیره شد · ${fa(new Date().toTimeString().slice(0, 5))}`);
+    } catch (e) {
+      toast(e && e.code === 'quota_exceeded' ? 'فضای ذخیره پر شده؛ گزارش رو کپی کن و توی چت بفرست' : 'ذخیره نشد؛ «کپی گزارش» رو بزن و توی چت بفرست');
+    } finally { saving = false; $('btnSave').textContent = 'ذخیره‌ی این روز'; }
+  });
+
+  /* ---------- history ---------- */
+  function renderHist() {
+    const box = $('histList'); box.replaceChildren();
+    if (!logs.length) { box.append(el('div', {class: 'empty', text: db ? 'هنوز روزی ثبت نشده. بعد از اولین جلسه «ذخیره» رو بزن.' : 'سابقه فقط وقتی ذخیره‌ی آنلاین وصل باشه نشون داده می‌شه.'})); return; }
+    for (const l of logs) {
+      const [y, m, dd] = String(l.date).split('-').map(Number);
+      const dt = new Date(y, m - 1, dd);
+      if (isNaN(dt)) continue;
+      const bits = [];
+      if (l.weight != null) bits.push(`وزن ${fa(l.weight)}`);
+      if (l.waist != null) bits.push(`کمر ${fa(l.waist)}`);
+      if (l.steps != null) bits.push(`${fa(l.steps)} قدم`);
+      if (l.cardio) bits.push(`${CARDIO_KINDS.find(k => k.id === l.cardio.kind)?.n || ''} ${l.cardio.min != null ? fa(l.cardio.min) + ' دقیقه' : ''}`);
+      const lines = bits.length ? [bits.join(' · ')] : [];
+      if (l.ex && EX[l.type]) for (const ex of EX[l.type]) {
+        const s = l.ex[ex.k]; if (!Array.isArray(s)) continue;
+        const w = s.find(x => x && x.w != null)?.w;
+        lines.push(`${ex.n}${w != null ? ' ' + fa(w) + 'kg' : ''}: ${s.map(x => (x && x.r != null ? fa(x.r) : '؟') + (x && x.c ? COLOR_EMO[x.c] : '')).join('، ')}`);
+      }
+      box.append(el('button', {class: 'card', style: 'text-align:start;width:100%', id: 'h-' + l.date, onclick: () => { setDate(dt); show('today'); }}, [
+        el('div', {class: 'h-top'}, [el('span', {class: 'h-date', text: `${DAY_NAMES[dt.getDay()]} ${faDate(dt, {day: 'numeric', month: 'long'})}`}), el('span', {class: 'h-type', text: TYPE_FA[l.type] || '—'})]),
+        ...lines.map(t => el('div', {class: 'h-line', text: t}))
+      ]));
+    }
+  }
+
+  /* ---------- tabs ---------- */
+  function show(v) {
+    $('viewToday').hidden = v !== 'today'; $('viewHist').hidden = v !== 'hist';
+    $('tabToday').setAttribute('aria-selected', String(v === 'today'));
+    $('tabHist').setAttribute('aria-selected', String(v === 'hist'));
+    window.scrollTo({top: 0});
+  }
+  $('tabToday').addEventListener('click', () => show('today'));
+  $('tabHist').addEventListener('click', () => show('hist'));
+
+  function renderAll() { renderHeader(); renderChips(); renderSession(); fillDaily(); renderHist(); }
+
+  setDate(TODAY_D);
+
+  /* ---------- db ---------- */
+  (async () => {
+    db = window.__gymdb || null;
+    if (!db) { status('ذخیره‌ی آنلاین این‌جا در دسترس نیست؛ «کپی گزارش» رو بزن و توی چت بفرست.'); renderHist(); return; }
+    status('اطلاعات روی همین گوشی ذخیره می‌شه. آخر روز «ذخیره»، بعد «کپی گزارش».');
+    const slow = setTimeout(() => status('اتصال کُنده؛ سابقه هنوز نرسیده. ذخیره کار می‌کنه.'), 10000);
+    db.collection('logs').orderBy('date', 'desc').limit(150).onSnapshot(snap => {
+      if (!snap.metadata.fromCache) clearTimeout(slow);
+      logs = snap.docs.map(d => d.data()).filter(l => l && typeof l.date === 'string');
+      byDate = {}; for (const l of logs) byDate[l.date] = l;
+      const cur = byDate[DATE];
+      if (!touched && cur && cur.savedAt !== state.savedAt) { loadState(); renderChips(); renderSession(); fillDaily(); }
+      renderHeader(); renderHist();
+    }, () => { clearTimeout(slow); status('سابقه بارگذاری نشد. ذخیره رو امتحان کن یا گزارش رو کپی کن.'); });
+  })();
+})();
+</script>
+
+<script>
+(() => {
+  const toast = msg => { const t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; setTimeout(() => { t.hidden = true; }, 2600); };
+  document.getElementById('btnExport').addEventListener('click', () => {
+    const data = JSON.stringify(window.__gymdb.exportAll(), null, 1);
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], {type: 'application/json'}));
+    a.download = `gymlog-backup-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('فایل پشتیبان ذخیره شد');
+  });
+  document.getElementById('fileImport').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    try { const n = window.__gymdb.importAll(JSON.parse(await f.text())); toast(`پشتیبان برگشت (${n} روز)`); }
+    catch (err) { toast('این فایل پشتیبانِ دفتر باشگاه نیست'); }
+    e.target.value = '';
+  });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
