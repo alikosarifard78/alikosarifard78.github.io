@@ -235,10 +235,8 @@ textarea:focus{outline:none;border-color:var(--accent)}
       <div class="card">
         <div class="grid2">
           <div class="q"><label for="inWeight">وزن صبح</label><div class="field"><input id="inWeight" inputmode="decimal" autocomplete="off" placeholder="مثلاً 95.4"><span>kg</span></div></div>
-          <div class="q"><label for="inSteps">قدم این روز</label><div class="field"><input id="inSteps" inputmode="numeric" autocomplete="off" placeholder="از گوشی"><span>قدم</span></div></div>
+          <div class="q" id="waistRow"><label for="inWaist">دور کمر (جمعه)</label><div class="field"><input id="inWaist" inputmode="decimal" autocomplete="off" placeholder="مثلاً 109"><span>cm</span></div></div>
         </div>
-        <div class="q" id="waistRow"><label for="inWaist">دور کمر (جمعه‌ها، هم‌سطح ناف)</label><div class="field"><input id="inWaist" inputmode="decimal" autocomplete="off" placeholder="مثلاً 109"><span>cm</span></div></div>
-        <p class="hint" id="stepHint"></p>
         <div class="q"><span class="qlbl">پروتئین توی هر وعده بود؟</span><div class="yn" id="ynProtein"><button id="protY" data-v="1" aria-pressed="false">آره</button><button id="protN" data-v="0" aria-pressed="false">نه</button></div></div>
         <div class="q"><span class="qlbl">شیرینی توی سهمیه موند؟</span><div class="yn" id="ynSweets"><button id="swY" data-v="1" aria-pressed="false">آره</button><button id="swN" data-v="0" aria-pressed="false">نه</button></div></div>
         <div class="q"><span class="qlbl">حس امروز (۱ بد، ۵ عالی)</span><div class="feel" id="feel"></div></div>
@@ -638,7 +636,6 @@ window.__gymdb = (() => {
   let D, DATE, dow, week, wk;
   const setsFor = ex => (wk === 1 ? Math.min(2, ex.s) : ex.s);
   const cardioMin = () => [30, 35, 40, 45][wk - 1];
-  const stepTarget = () => (wk <= 2 ? '۷٬۰۰۰' : '۸٬۰۰۰ تا ۱۰٬۰۰۰');
   const targetText = () => (wk === 1 ? 'سبزِ رو به زرد (فقط تکرار آخر یه کم سخت بشه) و فقط ۲ ست' : 'زرد (۲ تا ۳ تکرار آخر سخت، فرم تمیز)');
 
   /* ---------- state ---------- */
@@ -697,7 +694,6 @@ window.__gymdb = (() => {
     $('dateFa').textContent = faDate(D, {day: 'numeric', month: 'long', year: 'numeric'});
     $('backToday').hidden = DATE === TODAY;
     $('weekBadge').textContent = week < 1 ? 'قبل از شروع فاز ۱' : week > 4 ? 'بعد از فاز ۱' : `فاز ۱ · هفته‌ی ${fa(wk)}`;
-    $('stepHint').textContent = `هدف قدم این هفته: ${stepTarget()}. لازم نیست بری بیرون؛ گوشی خودش می‌شمره.`;
     $('waistRow').hidden = dow !== 5;
     const days = $('days'); days.replaceChildren();
     for (let i = 0; i < 7; i++) {
@@ -730,7 +726,7 @@ window.__gymdb = (() => {
     const hint = $('sessionHint');
     let msg = `برنامه‌ی این روز: ${TYPE_FA[p]}.`;
     if (isStrength(p)) msg += ' اگه جلسه‌ی قبلی رو نرفتی، همونو بزن (از چیپ‌ها انتخاب کن).';
-    if (dow === 5) msg = 'جمعه باشگاه تعطیله. فقط وزن صبح، دور کمر و قدم‌ها.';
+    if (dow === 5) msg = 'جمعه باشگاه تعطیله. فقط وزن صبح و دور کمر.';
     hint.textContent = msg;
   }
 
@@ -868,15 +864,15 @@ window.__gymdb = (() => {
       $('reportStep').textContent = 'مرحله‌ی ۴';
     } else {
       box.append(el('section', {}, [el('div', {class: 'card'}, [el('div', {class: 'big-note'}, dow === 5
-        ? [el('b', {text: 'امروز باشگاه تعطیله.'}), el('div', {text: 'وزن صبح و دور کمر رو بگیر و قدم‌ها رو پر کن. اگه خواستی، حرکات کششی پایین رو توی خونه بزن.'})]
-        : [el('b', {text: 'امروز استراحته.'}), el('div', {text: 'اگه حال داشتی ۲۰ تا ۳۰ دقیقه هوازی خیلی سبک بزن (چیپ «هوازی» رو انتخاب کن). قدم‌ها رو فراموش نکن.'})])])]));
+        ? [el('b', {text: 'امروز باشگاه تعطیله.'}), el('div', {text: 'وزن صبح و دور کمر رو بگیر. اگه خواستی، حرکات کششی پایین رو توی خونه بزن.'})]
+        : [el('b', {text: 'امروز استراحته.'}), el('div', {text: 'اگه حال داشتی ۲۰ تا ۳۰ دقیقه هوازی خیلی سبک بزن (چیپ «هوازی» رو انتخاب کن).'})])])]));
       box.append(checklist(COOL.rest, 'cool', 'اختیاری', 'کشش سبک توی خونه', '۵ دقیقه'));
       $('reportStep').textContent = 'گزارش';
     }
   }
 
   /* ---------- daily inputs ---------- */
-  const NUMS = {inWeight: 'weight', inSteps: 'steps', inWaist: 'waist'};
+  const NUMS = {inWeight: 'weight', inWaist: 'waist'};
   for (const [id, k] of Object.entries(NUMS)) $(id).addEventListener('input', e => { state[k] = num(e.target.value); saveDraft(); });
   function bindYN(boxId, key) {
     const box = $(boxId);
@@ -967,7 +963,6 @@ window.__gymdb = (() => {
       if (own.length) L.push(`  نوشته‌شده: ${own.join(' · ')}`);
       L.push(`  جمع: ${r.kcalEst} کالری · ${r.proteinEst}g پروتئین`);
     }
-    L.push(`قدم: ${r.steps ?? '—'}`);
     L.push(`پروتئین توی هر وعده: ${r.protein == null ? '—' : r.protein ? 'آره' : 'نه'}`);
     L.push(`شیرینی توی سهمیه: ${r.sweets == null ? '—' : r.sweets ? 'آره' : 'نه'}`);
     L.push(`حس امروز: ${r.feel ?? '—'}${r.note ? ' — ' + r.note : ''}`);
