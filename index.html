@@ -170,6 +170,30 @@ textarea:focus{outline:none;border-color:var(--accent)}
 .opt.minor{padding:6px 12px}
 .opt.minor .on{font-weight:700;font-size:13.5px;color:var(--muted)}
 .opt.minor[aria-pressed="true"] .on{color:var(--bg)}
+.mini{max-width:620px;margin:0 auto 8px;display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.mini .ok{color:var(--go)} .mini .hi{color:var(--stop)}
+.pbar.over div{background:var(--stop)}
+.adder{display:grid;gap:8px;border-top:1px dashed var(--line);padding-top:10px}
+.adder-h{font-size:13px;font-weight:800}
+.qin{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:9px 12px;font-size:15px}
+.qin:focus{outline:none;border-color:var(--accent)}
+.sugg{display:flex;flex-wrap:wrap;gap:6px}
+.sugg:empty{display:none}
+.sg{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
+.sg.ghost{color:var(--muted);border-style:dashed}
+.pick{display:grid;gap:8px;background:var(--soft);border-radius:12px;padding:10px}
+.prow{display:flex;gap:8px;align-items:stretch}
+.prow .field{flex:1}
+.prow select{border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 8px;font:inherit;font-size:13.5px;color:var(--fg);min-width:0;flex:1.6}
+.pick .field input{text-align:center}
+.live{font-weight:800;color:var(--accent);font-size:14px;font-variant-numeric:tabular-nums}
+.btn.sm{padding:8px 14px;font-size:14px;flex:none}
+.eaten{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.eaten li{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;font-size:13.5px;background:var(--bg);border-radius:10px;padding:6px 10px}
+.eaten .en{font-weight:700;min-width:0}
+.eaten .eq{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.eaten .ev{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.del{border:0;background:var(--stop-soft);color:var(--stop);border-radius:8px;width:26px;height:26px;font-weight:800;padding:0}
 .rule{font-size:13px;background:var(--accent-soft);border-radius:10px;padding:8px 10px;line-height:1.7}
 @media (max-width:380px){.set{grid-template-columns:36px 1fr 1fr}.lights{grid-column:1 / -1;justify-content:flex-end}.legend{grid-template-columns:1fr}.d .dt{font-size:9.5px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
@@ -226,10 +250,12 @@ textarea:focus{outline:none;border-color:var(--accent)}
   <main id="viewFood" hidden>
     <section>
       <h2>غذای این روز</h2>
-      <p class="hint">از هر وعده یکی رو بزن. عدد کنار هر گزینه پروتئین تقریبیه. همه‌ی گزینه‌های یک وعده هم‌ارزشن.</p>
-      <div class="card">
-        <div class="ptop"><b>پروتئین تا این‌جا</b><span id="pNow"></span></div>
-        <div class="pbar" role="progressbar" aria-label="پروتئین" aria-valuemin="0" aria-valuemax="160" id="pBar"><div id="pFill"></div></div>
+      <p class="hint">از منوی هر وعده یکی رو بزن، یا پایینش بنویس دقیقاً چی و چقدر خوردی. کالری و پروتئین همون لحظه حساب می‌شه. عددها تخمینی‌ان.</p>
+      <div class="card totals">
+        <div class="ptop"><b>کالری امروز</b><span id="kNow"></span></div>
+        <div class="pbar" role="progressbar" aria-label="کالری" aria-valuemin="0" aria-valuemax="2350" id="kBar"><div id="kFill"></div></div>
+        <div class="ptop"><b>پروتئین امروز</b><span id="pNow"></span></div>
+        <div class="pbar" role="progressbar" aria-label="پروتئین" aria-valuemin="0" aria-valuemax="150" id="pBar"><div id="pFill"></div></div>
         <p class="hint" id="pHint"></p>
       </div>
     </section>
@@ -263,6 +289,7 @@ textarea:focus{outline:none;border-color:var(--accent)}
 <div class="toast" id="toast" hidden></div>
 
 <div class="bar">
+  <div class="mini" id="miniTot" hidden><span id="miniK"></span><span id="miniP"></span></div>
   <div class="bar-in">
     <button class="btn primary" id="btnSave">ذخیره‌ی این روز</button>
     <button class="btn ghost" id="btnCopy">کپی گزارش</button>
@@ -390,66 +417,166 @@ window.__gymdb = (() => {
       {t:'کشش جلوی لگن (یک زانو روی زمین)', n:'۳۰ ثانیه هر طرف', d:60},
       {t:'حالت کودک (Child’s pose)', n:'۴۵ ثانیه', d:45}]
   };
-  /* ---------- food menu (nutrition/meal-plan.md) ---------- */
-  const P_TARGET = 150;
+  /* ---------- food menu (nutrition/meal-plan.md); k = kcal, p = protein g (estimates) ---------- */
+  const P_TARGET = 150, K_TARGET = 2250, K_LO = 2150, K_HI = 2350;
   const MEALS = [
     {k:'b', n:'صبحانه', when:'', opts:[
-      {id:'b1', n:'نیمرو یا املت گوجه', a:'۳ تخم‌مرغ + نون کف دست + گوجه و خیار', p:22},
-      {id:'b2', n:'صبحونه‌ی ایرانی پروتئینی', a:'۲ تخم‌مرغ آب‌پز + پنیر ۲ قوطی کبریت + ۲ گردو + نون کف دست', p:26},
-      {id:'b3', n:'ماست و میوه', a:'۱ کاسه ماست یونانی (~۲۰۰g) + ۱ مشت میوه + ۳ قاشق جو + ۲ گردو', p:24},
-      {id:'b4', n:'عدسی', a:'۱ کاسه عدسی + ۲ تخم‌مرغ آب‌پز + نون نصف کف دست', p:24},
-      {id:'b5', n:'عجله‌ای', a:'۱ لیوان شیر + ۱ اسکوپ وی + ۱ موز', p:32}
+      {id:'b1', n:'نیمرو یا املت گوجه', a:'۳ تخم‌مرغ + نون کف دست + گوجه و خیار', k:430, p:24},
+      {id:'b2', n:'صبحونه‌ی ایرانی پروتئینی', a:'۲ تخم‌مرغ آب‌پز + پنیر ۲ قوطی کبریت + ۲ گردو + نون کف دست', k:510, p:27},
+      {id:'b3', n:'ماست و میوه', a:'۱ کاسه ماست یونانی (~۲۰۰g) + ۱ مشت میوه + ۳ قاشق جو + ۲ گردو', k:450, p:24},
+      {id:'b4', n:'عدسی', a:'۱ کاسه عدسی + ۲ تخم‌مرغ آب‌پز + نون نصف کف دست', k:490, p:30},
+      {id:'b5', n:'عجله‌ای', a:'۱ لیوان شیر + ۱ اسکوپ وی + ۱ موز', k:380, p:33}
     ], rule:'چای: حداکثر ۲ حبه قند.'},
     {k:'l', n:'ناهار', when:'سفره‌ی خانواده', opts:[
-      {id:'l1', n:'چلو خورش', a:'۵–۶ قاشق برنج + گوشت و حبوبات خورش، نه روغن رویی', p:35},
-      {id:'l2', n:'چلو کباب یا جوجه', a:'۱ سیخ جوجه یا ۱٫۵ کوبیده + ۵–۶ قاشق برنج، بدون کره', p:45},
-      {id:'l3', n:'پلوی مخلوط + ماست یا ۲ تخم‌مرغ', a:'عدس/لوبیا/باقالی‌پلو، ۱٫۵ مشت + یه پروتئین کنارش', p:28},
-      {id:'l4', n:'فسنجون', a:'۴ قاشق برنج + گوشت یا مرغ + ۲ قاشق سس', p:32},
-      {id:'l5', n:'کتلت یا کوکو', a:'۲–۳ تکه + نون کف دست + سالاد زیاد', p:24},
-      {id:'l6', n:'آبگوشت', a:'گوشت و حبوبات (۲ کف دست) + نون کف دست', p:35},
-      {id:'l7', n:'ماکارونی + ماست یا ۲ تخم‌مرغ', a:'۱٫۵ مشت', p:26},
-      {id:'l8', n:'ماهی و سبزی‌پلو', a:'ماهی ۲ کف دست + ۵ قاشق پلو', p:40}
+      {id:'l1', n:'چلو خورش', a:'۵–۶ قاشق برنج + گوشت و حبوبات خورش، نه روغن رویی', k:600, p:32},
+      {id:'l2', n:'چلو کباب یا جوجه', a:'۱ سیخ جوجه یا ۱٫۵ کوبیده + ۵–۶ قاشق برنج، بدون کره', k:580, p:46},
+      {id:'l3', n:'پلوی مخلوط + ماست یا ۲ تخم‌مرغ', a:'عدس/لوبیا/باقالی‌پلو، ۱٫۵ مشت + یه پروتئین کنارش', k:620, p:24},
+      {id:'l4', n:'فسنجون', a:'۴ قاشق برنج + گوشت یا مرغ + ۲ قاشق سس', k:620, p:28},
+      {id:'l5', n:'کتلت یا کوکو', a:'۲–۳ تکه + نون کف دست + سالاد زیاد', k:620, p:26},
+      {id:'l6', n:'آبگوشت', a:'گوشت و حبوبات (۲ کف دست) + نون کف دست', k:600, p:36},
+      {id:'l7', n:'ماکارونی + ماست یا ۲ تخم‌مرغ', a:'۱٫۵ مشت', k:580, p:25},
+      {id:'l8', n:'ماهی و سبزی‌پلو', a:'ماهی ۲ کف دست + ۵ قاشق پلو', k:550, p:42}
     ], rule:'نصف بشقاب سالاد (اول این) · ۲ کف دست پروتئین · برنج یا نون، نه هر دو · دور دوم نه.'},
     {k:'s', n:'میان‌وعده', when:'قبل یا بعد باشگاه', opts:[
-      {id:'s1', n:'شیر و موز', a:'۱ لیوان شیر + ۱ موز', p:9},
-      {id:'s2', n:'تخم‌مرغ و میوه', a:'۲ تخم‌مرغ آب‌پز + ۱ میوه', p:12},
-      {id:'s3', n:'پروتئین وی', a:'۱ اسکوپ با آب یا شیر', p:24},
-      {id:'s4', n:'ماست یونانی و عسل', a:'۱ کاسه + ۱ قاشق عسل', p:18},
-      {id:'s5', n:'نون و پنیر', a:'نون کف دست + پنیر ۲ قوطی کبریت + خیار', p:12},
-      {id:'s6', n:'نخودچی و دوغ', a:'۱ مشت نخودچی + ۱ لیوان دوغ', p:12}
+      {id:'s1', n:'شیر و موز', a:'۱ لیوان شیر + ۱ موز', k:255, p:9},
+      {id:'s2', n:'تخم‌مرغ و میوه', a:'۲ تخم‌مرغ آب‌پز + ۱ میوه', k:210, p:13},
+      {id:'s3', n:'پروتئین وی', a:'۱ اسکوپ با آب (با شیر +۱۵۰ کالری)', k:120, p:24},
+      {id:'s4', n:'ماست یونانی و عسل', a:'۱ کاسه + ۱ قاشق عسل', k:290, p:19},
+      {id:'s5', n:'نون و پنیر', a:'نون کف دست + پنیر ۲ قوطی کبریت + خیار', k:300, p:13},
+      {id:'s6', n:'نخودچی و دوغ', a:'۱ مشت نخودچی + ۱ لیوان دوغ', k:185, p:10}
     ], rule:'ظهر باشگاه می‌ری؟ قبلش بخور. بعدازظهر می‌ری؟ بعدش. روز استراحت اختیاریه.'},
     {k:'d', n:'شام', when:'۲ ساعت قبل خواب', opts:[
-      {id:'d1', n:'مرغ تابه‌ای یا گریل', a:'۲ کف دست + سالاد بزرگ + ۱ مشت سیب‌زمینی یا نون کف دست', p:42},
-      {id:'d2', n:'سالاد تن ماهی', a:'۱ قوطی تن + سبزیجات + ۱ قاشق روغن زیتون + نون کف دست', p:30},
-      {id:'d3', n:'املت و سالاد', a:'۳ تخم‌مرغ + سبزیجات + نون کف دست', p:21},
-      {id:'d4', n:'باقی‌مونده‌ی ناهار', a:'نصف برنج ناهار، گوشتش کامل + سالاد', p:32},
-      {id:'d5', n:'ماست و خیار و تخم‌مرغ', a:'۱ کاسه ماست و خیار + ۲ تخم‌مرغ + نون کف دست', p:22},
-      {id:'d6', n:'کباب تابه‌ای یا همبرگر خونگی', a:'۲ تکه + نون کف دست + سالاد، بدون مایونز', p:34},
-      {id:'d7', n:'خوراک لوبیا یا عدس + تخم‌مرغ', a:'۱ کاسه + ۲ تخم‌مرغ یا ۱ کاسه ماست', p:24}
+      {id:'d1', n:'مرغ تابه‌ای یا گریل', a:'۲ کف دست + سالاد بزرگ + ۱ مشت سیب‌زمینی یا نون کف دست', k:480, p:45},
+      {id:'d2', n:'سالاد تن ماهی', a:'۱ قوطی تن + سبزیجات + ۱ قاشق روغن زیتون + نون کف دست', k:520, p:34},
+      {id:'d3', n:'املت و سالاد', a:'۳ تخم‌مرغ + سبزیجات + نون کف دست', k:450, p:23},
+      {id:'d4', n:'باقی‌مونده‌ی ناهار', a:'نصف برنج ناهار، گوشتش کامل + سالاد', k:440, p:30},
+      {id:'d5', n:'ماست و خیار و تخم‌مرغ', a:'۱ کاسه ماست و خیار + ۲ تخم‌مرغ + نون کف دست', k:480, p:26},
+      {id:'d6', n:'کباب تابه‌ای یا همبرگر خونگی', a:'۲ تکه + نون کف دست + سالاد، بدون مایونز', k:620, p:42},
+      {id:'d7', n:'خوراک لوبیا یا عدس + تخم‌مرغ', a:'۱ کاسه + ۲ تخم‌مرغ یا ۱ کاسه ماست', k:470, p:30}
     ], rule:'گرسنه شدی بعد شام؟ خیار، ۱ لیوان شیر یا ماست.'},
     {k:'sw', n:'سهمیه‌ی شیرینی', when:'فقط بعد از غذا', opts:[
-      {id:'sw1', n:'خرما و گردو', a:'۳ خرما + ۲ گردو', p:0},
-      {id:'sw2', n:'شکلات تلخ', a:'۲ مربع', p:0},
-      {id:'sw3', n:'شیرینی خامه‌ای', a:'۱ عدد کوچیک', p:0},
-      {id:'sw4', n:'شیرینی خشک', a:'۲ عدد کوچیک', p:0},
-      {id:'sw5', n:'گز یا سوهان', a:'۱ تکه', p:0},
-      {id:'sw6', n:'بستنی', a:'۱ اسکوپ کوچیک', p:0}
+      {id:'sw1', n:'خرما و گردو', a:'۳ خرما + ۲ گردو', k:140, p:2},
+      {id:'sw2', n:'شکلات تلخ', a:'۲ مربع', k:110, p:2},
+      {id:'sw3', n:'شیرینی خامه‌ای', a:'۱ عدد کوچیک', k:180, p:2},
+      {id:'sw4', n:'شیرینی خشک', a:'۲ عدد کوچیک', k:140, p:2},
+      {id:'sw5', n:'گز یا سوهان', a:'۱ تکه', k:90, p:1},
+      {id:'sw6', n:'بستنی', a:'۱ اسکوپ کوچیک', k:140, p:3}
     ], rule:'هوس بیرون از سهمیه؟ ۱ لیوان آب و ۱۰ دقیقه صبر. هنوز می‌خوای؟ ۱ میوه.'}
   ];
   const BOOSTS = [
-    {id:'x1', n:'۱ لیوان شیر یا دوغ', p:8},
-    {id:'x2', n:'۱ کاسه ماست کنار غذا', p:10},
-    {id:'x3', n:'۲ تخم‌مرغ آب‌پز', p:12},
-    {id:'x4', n:'۱ اسکوپ وی', p:24},
-    {id:'x5', n:'یه کف دست گوشت یا مرغ اضافه', p:22}
+    {id:'x1', n:'۱ لیوان شیر یا دوغ', k:110, p:7},
+    {id:'x2', n:'۱ کاسه ماست کنار غذا', k:110, p:7},
+    {id:'x3', n:'۲ تخم‌مرغ آب‌پز', k:140, p:12},
+    {id:'x4', n:'۱ اسکوپ وی', k:120, p:24},
+    {id:'x5', n:'یه کف دست گوشت یا مرغ اضافه', k:170, p:24}
   ];
+
+  /* food bank: [name, kcal/100g, protein/100g, [[unit, grams], ...], aliases] — rounded estimates for home-style food */
+  const FOODS = [
+    ['تخم‌مرغ', 143, 12.6, [['عدد', 55]], 'تخم مرغ نیمرو آب پز'],
+    ['سفیده‌ی تخم‌مرغ', 52, 11, [['عدد', 33]], 'سفیده'],
+    ['املت گوجه', 150, 8, [['بشقاب', 250]], 'املت'],
+    ['نان بربری', 270, 9, [['کف دست', 60], ['یک چهارم نون', 110]], 'نون بربری'],
+    ['نان سنگک', 260, 9, [['کف دست', 60], ['یک چهارم نون', 150]], 'نون سنگک'],
+    ['نان لواش', 280, 9, [['ورق', 30]], 'نون لواش'],
+    ['نان تافتون', 275, 9, [['کف دست', 60]], 'نون تافتون'],
+    ['نان تست یا باگت', 265, 9, [['برش', 25]], 'نون تست ساندویچی'],
+    ['برنج پخته (چلو/کته)', 130, 2.7, [['قاشق غذاخوری', 20], ['کفگیر', 100], ['بشقاب پر', 300]], 'برنج چلو کته پلو'],
+    ['ته‌دیگ', 250, 3, [['تکه', 50]], 'ته دیگ تهدیگ'],
+    ['پلوی مخلوط (عدس/لوبیا/باقالی/استانبولی)', 170, 5, [['قاشق غذاخوری', 20], ['کفگیر', 120]], 'عدس پلو لوبیا پلو باقالی پلو استانبولی سبزی پلو'],
+    ['ماکارونی با سس گوشت', 180, 7, [['مشت', 150], ['بشقاب', 300]], 'ماکارونی پاستا اسپاگتی'],
+    ['سیب‌زمینی آب‌پز', 87, 2, [['عدد متوسط', 150]], 'سیب زمینی'],
+    ['سیب‌زمینی سرخ‌کرده', 312, 3.4, [['مشت', 70], ['پرس', 150]], 'سیب زمینی سرخ کرده فرنچ'],
+    ['سینه‌ی مرغ پخته', 165, 31, [['کف دست', 100]], 'مرغ سینه'],
+    ['ران مرغ پخته', 210, 26, [['کف دست', 100], ['عدد', 130]], 'مرغ ران'],
+    ['جوجه کباب', 180, 27, [['سیخ', 170]], 'جوجه'],
+    ['کباب کوبیده', 260, 18, [['سیخ', 100]], 'کوبیده کباب'],
+    ['کباب برگ یا چنجه', 220, 26, [['سیخ', 150]], 'برگ چنجه بختیاری'],
+    ['گوشت قرمز پخته', 250, 26, [['کف دست', 100]], 'گوشت گوسفند گوساله'],
+    ['همبرگر خونگی', 250, 20, [['عدد', 100]], 'همبرگر برگر'],
+    ['کتلت', 260, 12, [['عدد', 80]], 'کتلت'],
+    ['کوکو سبزی یا سیب‌زمینی', 220, 9, [['تکه', 80]], 'کوکو'],
+    ['ماهی پخته', 150, 22, [['کف دست', 120]], 'ماهی قزل آلا سالمون'],
+    ['تن ماهی (روغنش گرفته)', 116, 26, [['قوطی', 120], ['قاشق غذاخوری', 20]], 'تن ماهی تون'],
+    ['سوسیس یا کالباس', 280, 12, [['ورق', 20], ['عدد', 50]], 'سوسیس کالباس ژامبون'],
+    ['خورش قیمه', 160, 9, [['ملاقه', 150], ['کاسه', 250]], 'قیمه خورش'],
+    ['خورش قرمه‌سبزی', 140, 9, [['ملاقه', 150], ['کاسه', 250]], 'قرمه سبزی خورش'],
+    ['خورش کرفس یا بامیه', 120, 8, [['ملاقه', 150]], 'کرفس بامیه خورش'],
+    ['فسنجون', 250, 10, [['ملاقه', 150]], 'فسنجان'],
+    ['آبگوشت (گوشت و حبوبات)', 180, 14, [['کاسه', 250]], 'آبگوشت دیزی'],
+    ['عدسی', 110, 7, [['کاسه', 250]], 'عدسی'],
+    ['آش رشته', 120, 5, [['کاسه', 300]], 'آش رشته'],
+    ['حلیم', 120, 7, [['کاسه', 300]], 'حلیم'],
+    ['عدس، لوبیا یا نخود پخته', 120, 8, [['قاشق غذاخوری', 15], ['کاسه', 200]], 'عدس لوبیا نخود حبوبات'],
+    ['ماست معمولی', 65, 3.5, [['قاشق غذاخوری', 20], ['کاسه', 150]], 'ماست'],
+    ['ماست یونانی یا چکیده', 110, 10, [['قاشق غذاخوری', 20], ['کاسه', 200]], 'ماست یونانی چکیده'],
+    ['ماست و خیار', 70, 3.5, [['کاسه', 200]], 'ماست خیار'],
+    ['شیر', 55, 3.3, [['لیوان', 250]], 'شیر'],
+    ['دوغ', 30, 1.6, [['لیوان', 250], ['بطری کوچیک', 300]], 'دوغ'],
+    ['پنیر سفید', 260, 16, [['قوطی کبریت', 25], ['قاشق غذاخوری', 15]], 'پنیر فتا لیقوان'],
+    ['پنیر پیتزا', 300, 22, [['مشت', 30]], 'پنیر پیتزا موزارلا'],
+    ['کره', 717, 1, [['قاشق چای‌خوری', 5], ['قاشق غذاخوری', 14]], 'کره'],
+    ['روغن', 884, 0, [['قاشق چای‌خوری', 5], ['قاشق غذاخوری', 14]], 'روغن زیتون'],
+    ['سس مایونز', 680, 1, [['قاشق غذاخوری', 15]], 'مایونز سس'],
+    ['گردو', 654, 15, [['عدد (مغز)', 5], ['مشت', 30]], 'گردو'],
+    ['بادام یا فندق', 580, 20, [['عدد', 1.2], ['مشت', 30]], 'بادام فندق'],
+    ['پسته', 560, 20, [['مشت', 30]], 'پسته'],
+    ['تخمه', 580, 21, [['مشت', 30]], 'تخمه آفتابگردان'],
+    ['نخودچی', 370, 20, [['مشت', 30]], 'نخودچی'],
+    ['خرما', 280, 2.5, [['عدد', 10]], 'خرما'],
+    ['کشمش', 300, 3, [['مشت', 30]], 'کشمش'],
+    ['موز', 89, 1.1, [['عدد', 120]], 'موز'],
+    ['سیب', 52, 0.3, [['عدد', 180]], 'سیب'],
+    ['پرتقال یا نارنگی', 47, 0.9, [['عدد', 150]], 'پرتقال نارنگی'],
+    ['هندوانه یا طالبی', 32, 0.6, [['برش', 300]], 'هندوانه طالبی خربزه'],
+    ['انگور', 69, 0.7, [['خوشه‌ی کوچیک', 150]], 'انگور'],
+    ['خیار', 15, 0.7, [['عدد', 100]], 'خیار'],
+    ['گوجه', 18, 0.9, [['عدد', 120]], 'گوجه'],
+    ['سالاد (بدون سس)', 25, 1, [['کاسه', 200]], 'سالاد شیرازی کاهو'],
+    ['سبزی خوردن', 25, 2, [['مشت', 50]], 'سبزی'],
+    ['جو دوسر', 380, 13, [['قاشق غذاخوری', 8]], 'جو دوسر اوت'],
+    ['عسل یا مربا', 300, 0.3, [['قاشق چای‌خوری', 7], ['قاشق غذاخوری', 20]], 'عسل مربا'],
+    ['قند یا شکر', 400, 0, [['حبه', 5], ['قاشق چای‌خوری', 4]], 'قند شکر نبات'],
+    ['شکلات تلخ', 550, 7, [['مربع', 10]], 'شکلات تلخ'],
+    ['شکلات شیری', 535, 7, [['مربع', 10], ['بسته کوچیک', 40]], 'شکلات شیری'],
+    ['شیرینی خامه‌ای', 380, 5, [['عدد', 50]], 'شیرینی خامه ای ناپلئونی'],
+    ['شیرینی خشک', 450, 6, [['عدد', 15]], 'شیرینی خشک کشمشی نخودچی برنجی'],
+    ['کیک یزدی یا کیک', 400, 6, [['عدد', 40], ['برش', 70]], 'کیک یزدی'],
+    ['بیسکویت', 450, 7, [['عدد', 8]], 'بیسکویت'],
+    ['گز یا سوهان', 420, 6, [['تکه', 20]], 'گز سوهان'],
+    ['بستنی', 210, 4, [['اسکوپ', 65]], 'بستنی'],
+    ['پیتزا', 270, 11, [['برش', 110]], 'پیتزا'],
+    ['ساندویچ سوسیس یا کالباس', 250, 10, [['عدد', 250]], 'ساندویچ'],
+    ['فلافل', 330, 13, [['عدد', 17]], 'فلافل'],
+    ['چیپس یا پفک', 540, 6, [['بسته کوچیک', 30]], 'چیپس پفک'],
+    ['نوشابه‌ی معمولی', 42, 0, [['لیوان', 250], ['قوطی', 330]], 'نوشابه کولا'],
+    ['آبمیوه', 45, 0.5, [['لیوان', 250]], 'آبمیوه'],
+    ['پروتئین وی', 400, 80, [['اسکوپ', 30]], 'وی پروتئین'],
+    ['چای یا قهوه‌ی تلخ', 1, 0.1, [['لیوان', 200]], 'چای قهوه']
+  ].map(([n, k, p, units, al]) => ({n, k, p, units: units.concat([['گرم', 1]]), key: norm(n + ' ' + (al || ''))}));
+  function norm(s) { return String(s).replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[‌‏‎]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function findFoods(q) {
+    const t = norm(q); if (!t) return [];
+    const words = t.split(' ');
+    const score = f => { const n = norm(f.n); return n === t ? 0 : n.startsWith(t) ? 1 : n.includes(t) ? 2 : 3; };
+    return FOODS.filter(f => words.every(w => f.key.includes(w))).sort((a, b) => score(a) - score(b)).slice(0, 8);
+  }
+
   const OPT_BY_ID = {}; for (const m of MEALS) for (const o of m.opts) OPT_BY_ID[o.id] = Object.assign({meal: m.k}, o);
-  const proteinOf = s => {
-    let t = 0;
-    for (const m of MEALS) { const o = OPT_BY_ID[(s.meals || {})[m.k]]; if (o) t += o.p; }
-    for (const b of BOOSTS) if ((s.boosts || []).includes(b.id)) t += b.p;
-    return t;
-  };
+  function mealTotals(s, mk) {
+    let k = 0, p = 0;
+    const o = OPT_BY_ID[(s.meals || {})[mk]]; if (o) { k += o.k; p += o.p; }
+    for (const f of s.foods || []) if (f.m === mk) { k += f.k || 0; p += f.p || 0; }
+    return {k, p};
+  }
+  function dayTotals(s) {
+    let k = 0, p = 0;
+    for (const m of MEALS) { const t = mealTotals(s, m.k); k += t.k; p += t.p; }
+    for (const b of BOOSTS) if ((s.boosts || []).includes(b.id)) { k += b.k; p += b.p; }
+    for (const f of s.foods || []) if (f.m === 'x') { k += f.k || 0; p += f.p || 0; }
+    return {k: Math.round(k), p: Math.round(p)};
+  }
+  const proteinOf = s => dayTotals(s).p;
 
   const TYPES = [{id:'A', n:'A'}, {id:'B', n:'B'}, {id:'C', n:'C'}, {id:'cardio', n:'هوازی'}, {id:'rest', n:'استراحت'}];
   const TYPE_FA = {A:'جلسه A', B:'جلسه B', C:'جلسه C', cardio:'هوازی', rest:'استراحت'};
@@ -515,7 +642,7 @@ window.__gymdb = (() => {
   const targetText = () => (wk === 1 ? 'سبزِ رو به زرد (فقط تکرار آخر یه کم سخت بشه) و فقط ۲ ست' : 'زرد (۲ تا ۳ تکرار آخر سخت، فرم تمیز)');
 
   /* ---------- state ---------- */
-  const blank = () => ({date: DATE, type: planned(D), week: wk, ex: {}, warm: [], cool: [], meals: {}, boosts: [],
+  const blank = () => ({date: DATE, type: planned(D), week: wk, ex: {}, warm: [], cool: [], meals: {}, boosts: [], foods: [],
     cardio: {kind: dow === 0 ? 'incline' : 'bike', min: null},
     weight: null, waist: null, steps: null, protein: null, sweets: null, feel: null, note: ''});
   let state, touched = false;
@@ -536,7 +663,7 @@ window.__gymdb = (() => {
 
   function fromLog(l) {
     return Object.assign(blank(), l, {ex: JSON.parse(JSON.stringify(l.ex || {})), warm: (l.warm || []).slice(), cool: (l.cool || []).slice(),
-      meals: Object.assign({}, l.meals || {}), boosts: (l.boosts || []).slice(),
+      meals: Object.assign({}, l.meals || {}), boosts: (l.boosts || []).slice(), foods: JSON.parse(JSON.stringify(l.foods || [])),
       cardio: Object.assign(blank().cardio, l.cardio || {})});
   }
   function loadState() {
@@ -804,7 +931,8 @@ window.__gymdb = (() => {
     const r = {date: DATE, type: state.type, planned: planned(D), week: wk, savedAt: new Date().toISOString(),
       weight: state.weight, waist: state.waist, steps: state.steps, protein: state.protein, sweets: state.sweets, feel: state.feel,
       note: (state.note || '').slice(0, 2000), warm: (state.warm || []).map(Boolean), cool: (state.cool || []).map(Boolean),
-      meals: Object.assign({}, state.meals || {}), boosts: (state.boosts || []).slice(), proteinEst: proteinOf(state)};
+      meals: Object.assign({}, state.meals || {}), boosts: (state.boosts || []).slice(), foods: (state.foods || []).slice(0, 120),
+      proteinEst: dayTotals(state).p, kcalEst: dayTotals(state).k};
     if (isStrength(state.type)) {
       r.ex = {};
       for (const ex of EX[state.type]) {
@@ -833,7 +961,12 @@ window.__gymdb = (() => {
     if (cList.length) L.push(`  سرد کردن: ${r.cool.filter(Boolean).length}/${cList.length}`);
     const food = MEALS.map(m => { const o = OPT_BY_ID[r.meals[m.k]]; if (r.meals[m.k] === 'other') return `${m.n}: چیز دیگه`; if (r.meals[m.k] === 'skip') return `${m.n}: نخوردم`; return o ? `${m.n}: ${o.n}` : null; }).filter(Boolean);
     const bst = BOOSTS.filter(b => r.boosts.includes(b.id)).map(b => b.n);
-    if (food.length || bst.length) L.push(`غذا: ${food.join(' · ')}${bst.length ? ' · اضافه: ' + bst.join('، ') : ''} (پروتئین تقریبی ${r.proteinEst}g)`);
+    const own = r.foods.map(f => `${f.n}${f.q != null ? ' ' + f.q + ' ' + f.u : ''} (${f.k}، ${f.p}g)`);
+    if (food.length || bst.length || own.length) {
+      L.push(`غذا: ${food.join(' · ')}${bst.length ? ' · اضافه: ' + bst.join('، ') : ''}`);
+      if (own.length) L.push(`  نوشته‌شده: ${own.join(' · ')}`);
+      L.push(`  جمع: ${r.kcalEst} کالری · ${r.proteinEst}g پروتئین`);
+    }
     L.push(`قدم: ${r.steps ?? '—'}`);
     L.push(`پروتئین توی هر وعده: ${r.protein == null ? '—' : r.protein ? 'آره' : 'نه'}`);
     L.push(`شیرینی توی سهمیه: ${r.sweets == null ? '—' : r.sweets ? 'آره' : 'نه'}`);
@@ -882,7 +1015,8 @@ window.__gymdb = (() => {
       if (l.weight != null) bits.push(`وزن ${fa(l.weight)}`);
       if (l.waist != null) bits.push(`کمر ${fa(l.waist)}`);
       if (l.steps != null) bits.push(`${fa(l.steps)} قدم`);
-      if (l.proteinEst) bits.push(`پروتئین ~${fa(l.proteinEst)}g`);
+      if (l.kcalEst) bits.push(`${fa(l.kcalEst)} کالری`);
+      if (l.proteinEst) bits.push(`پروتئین ${fa(l.proteinEst)}g`);
       if (l.cardio) bits.push(`${CARDIO_KINDS.find(k => k.id === l.cardio.kind)?.n || ''} ${l.cardio.min != null ? fa(l.cardio.min) + ' دقیقه' : ''}`);
       const lines = bits.length ? [bits.join(' · ')] : [];
       if (l.ex && EX[l.type]) for (const ex of EX[l.type]) {
@@ -902,6 +1036,7 @@ window.__gymdb = (() => {
     $('viewToday').hidden = v !== 'today'; $('viewFood').hidden = v !== 'food'; $('viewHist').hidden = v !== 'hist';
     $('tabToday').setAttribute('aria-selected', String(v === 'today'));
     $('tabFood').setAttribute('aria-selected', String(v === 'food'));
+    $('miniTot').hidden = v !== 'food';
     $('tabHist').setAttribute('aria-selected', String(v === 'hist'));
     window.scrollTo({top: 0});
   }
@@ -910,55 +1045,155 @@ window.__gymdb = (() => {
   $('tabHist').addEventListener('click', () => show('hist'));
 
   /* ---------- food view ---------- */
-  function paintProtein() {
-    const p = proteinOf(state);
-    $('pNow').textContent = `${fa(p)} از ${fa(P_TARGET)} گرم`;
-    $('pFill').style.width = Math.min(100, p / P_TARGET * 100) + '%';
-    $('pBar').classList.toggle('full', p >= P_TARGET);
-    $('pBar').setAttribute('aria-valuenow', String(p));
-    const left = P_TARGET - p;
-    $('pHint').textContent = p >= P_TARGET ? 'به هدف پروتئین امروز رسیدی.'
-      : left <= 30 ? `${fa(left)} گرم مونده. یکی از «پروتئین اضافه»‌های پایین کافیه.`
-      : 'وعده‌هایی که خوردی یا قراره بخوری رو انتخاب کن تا ببینی کجای راهی.';
+  const r0 = n => Math.round(n);
+  function paintTotals() {
+    const t = dayTotals(state);
+    $('kNow').textContent = `${fa(t.k)} از ~${fa(K_TARGET)}`;
+    $('kFill').style.width = Math.min(100, t.k / K_HI * 100) + '%';
+    const kb = $('kBar'); kb.classList.toggle('full', t.k >= K_LO && t.k <= K_HI); kb.classList.toggle('over', t.k > K_HI + 100);
+    kb.setAttribute('aria-valuenow', String(t.k));
+    $('pNow').textContent = `${fa(t.p)} از ${fa(P_TARGET)} گرم`;
+    $('pFill').style.width = Math.min(100, t.p / P_TARGET * 100) + '%';
+    $('pBar').classList.toggle('full', t.p >= P_TARGET);
+    $('pBar').setAttribute('aria-valuenow', String(t.p));
+    const kLeft = K_TARGET - t.k, pLeft = P_TARGET - t.p;
+    let h;
+    if (t.k > K_HI + 100) h = `${fa(t.k - K_TARGET)} کالری بیشتر از هدف. اشکال نداره؛ فردا برگرد سر بشقاب.`;
+    else if (t.k === 0) h = 'هر چی خوردی رو از منو بزن یا پایین هر وعده بنویس؛ همین‌جا حساب می‌شه.';
+    else if (pLeft > 0 && kLeft < 300) h = `کالری کم مونده (${fa(Math.max(kLeft, 0))}) ولی ${fa(pLeft)} گرم پروتئین مونده: پروتئین کم‌کالری بخور (سفیده، مرغ، ماست یونانی، وی).`;
+    else if (pLeft > 0) h = `جا داری: حدود ${fa(Math.max(kLeft, 0))} کالری و ${fa(pLeft)} گرم پروتئین.`;
+    else h = kLeft > 0 ? `پروتئین کامله. حدود ${fa(kLeft)} کالری دیگه جا داری.` : 'امروز کامله. آفرین.';
+    $('pHint').textContent = h;
+    $('miniK').textContent = `کالری ${fa(t.k)} / ${fa(K_TARGET)}`;
+    $('miniK').className = t.k > K_HI + 100 ? 'hi' : (t.k >= K_LO ? 'ok' : '');
+    $('miniP').textContent = `پروتئین ${fa(t.p)} / ${fa(P_TARGET)}g`;
+    $('miniP').className = t.p >= P_TARGET ? 'ok' : '';
+    for (const m of MEALS) { const s = $('sum-' + m.k); if (s) { const mt = mealTotals(state, m.k); s.textContent = mt.k ? `${fa(r0(mt.k))} کالری · ${fa(r0(mt.p))}g` : m.when; } }
   }
-  function optBtn(id, title, amount, p, pressed, onclick, minor) {
+  function optBtn(id, title, amount, k, p, pressed, onclick, minor) {
     return el('button', {class: 'opt' + (minor ? ' minor' : ''), id: 'opt-' + id, 'aria-pressed': String(!!pressed), onclick}, [
       el('span', {class: 'on', text: title}),
       amount ? el('span', {class: 'oa', text: amount}) : null,
-      p ? el('span', {class: 'op', text: `${fa(p)}g`}) : null
+      k ? el('span', {class: 'op', text: `${fa(k)} کالری · ${fa(p)}g`}) : null
     ]);
   }
+
+  /* the "what did you eat" box under each meal */
+  function adder(mk) {
+    const wrap = el('div', {class: 'adder'});
+    const list = el('ul', {class: 'eaten'});
+    const paintList = () => {
+      list.replaceChildren();
+      (state.foods || []).forEach((f, i) => {
+        if (f.m !== mk) return;
+        list.append(el('li', {}, [
+          el('span', {class: 'en', text: f.n}),
+          el('span', {class: 'eq', text: f.q != null ? `${fa(f.q)} ${f.u}` : ''}),
+          el('span', {class: 'ev', text: `${fa(r0(f.k))} · ${fa(r0(f.p))}g`}),
+          el('button', {class: 'del', 'aria-label': 'حذف ' + f.n, text: '×', onclick: () => { state.foods.splice(i, 1); paintList(); paintTotals(); saveDraft(); }})
+        ]));
+      });
+      list.hidden = !list.children.length;
+    };
+    const search = el('input', {id: 'q-' + mk, class: 'qin', type: 'search', autocomplete: 'off', placeholder: 'چی خوردی؟ مثلاً برنج، تخم‌مرغ، پیتزا…', 'aria-label': 'جستجوی خوراکی'});
+    const sugg = el('div', {class: 'sugg'});
+    const pick = el('div', {class: 'pick', hidden: 'hidden'});
+    const manual = el('div', {class: 'pick', hidden: 'hidden'});
+    let cur = null;
+
+    const amount = el('input', {id: 'qa-' + mk, inputmode: 'decimal', autocomplete: 'off', value: '1', 'aria-label': 'مقدار'});
+    const unit = el('select', {id: 'qu-' + mk, 'aria-label': 'واحد'});
+    const live = el('div', {class: 'live'});
+    const pickName = el('b', {});
+    const calc = () => {
+      if (!cur) return null;
+      const q = num(amount.value), u = cur.units[+unit.value];
+      if (q == null || q <= 0 || !u) { live.textContent = 'مقدار رو بنویس'; return null; }
+      const g = q * u[1];
+      const res = {k: cur.k * g / 100, p: cur.p * g / 100, q, u: u[0], g};
+      live.textContent = `≈ ${fa(r0(res.k))} کالری · ${fa(Math.round(res.p * 10) / 10)} گرم پروتئین` + (u[0] !== 'گرم' ? `  (${fa(r0(g))} گرم)` : '');
+      return res;
+    };
+    amount.addEventListener('input', calc);
+    unit.addEventListener('change', () => { amount.value = cur.units[+unit.value][0] === 'گرم' ? '100' : '1'; calc(); });
+    const addBtn = el('button', {class: 'btn primary sm', id: 'qadd-' + mk, text: 'ثبت', onclick: () => {
+      const res = calc(); if (!res) return;
+      state.foods = state.foods || [];
+      state.foods.push({m: mk, n: cur.n, q: res.q, u: res.u, g: r0(res.g), k: r0(res.k), p: Math.round(res.p * 10) / 10});
+      saveDraft(); paintList(); paintTotals(); reset();
+      toast(`${cur ? '' : ''}ثبت شد`);
+    }});
+    pick.append(pickName, el('div', {class: 'prow'}, [el('div', {class: 'field'}, [amount]), unit, addBtn]), live);
+
+    const mName = el('input', {id: 'mn-' + mk, autocomplete: 'off', placeholder: 'اسم خوراکی و مقدار', 'aria-label': 'اسم خوراکی'});
+    const mK = el('input', {id: 'mk-' + mk, inputmode: 'numeric', autocomplete: 'off', placeholder: 'کالری', 'aria-label': 'کالری'});
+    const mP = el('input', {id: 'mp-' + mk, inputmode: 'decimal', autocomplete: 'off', placeholder: 'پروتئین g', 'aria-label': 'پروتئین'});
+    manual.append(el('b', {text: 'ورود دستی'}),
+      el('p', {class: 'hint', text: 'کالری رو از روی بسته‌بندی بنویس. اگه نمی‌دونی، فقط اسم و مقدار رو بنویس؛ خودم تخمین می‌زنم.'}),
+      el('div', {class: 'field'}, [mName]),
+      el('div', {class: 'prow'}, [el('div', {class: 'field'}, [mK]), el('div', {class: 'field'}, [mP]),
+        el('button', {class: 'btn primary sm', id: 'madd-' + mk, text: 'ثبت', onclick: () => {
+          const n = mName.value.trim(); if (!n) { toast('اسمش رو بنویس'); return; }
+          state.foods = state.foods || [];
+          state.foods.push({m: mk, n: n.slice(0, 80), q: null, u: '', k: num(mK.value) || 0, p: num(mP.value) || 0, manual: true});
+          mName.value = mK.value = mP.value = ''; manual.hidden = true;
+          saveDraft(); paintList(); paintTotals(); toast('ثبت شد');
+        }})]));
+
+    function choose(f) {
+      cur = f; search.value = ''; sugg.replaceChildren();
+      pickName.textContent = f.n;
+      unit.replaceChildren(...f.units.map((u, i) => el('option', {value: String(i), text: u[0] === 'گرم' ? 'گرم' : `${u[0]} (~${fa(u[1])} گرم)`})));
+      unit.value = '0'; amount.value = '1';
+      pick.hidden = false; manual.hidden = true; calc(); amount.focus(); amount.select();
+    }
+    function reset() { cur = null; pick.hidden = true; search.value = ''; sugg.replaceChildren(); }
+    search.addEventListener('input', () => {
+      sugg.replaceChildren();
+      const res = findFoods(search.value);
+      for (const f of res) sugg.append(el('button', {class: 'sg', text: f.n, onclick: () => choose(f)}));
+      if (search.value.trim()) sugg.append(el('button', {class: 'sg ghost', text: 'پیدا نکردم؛ دستی', onclick: () => { mName.value = search.value; reset(); manual.hidden = false; mK.focus(); }}));
+    });
+    wrap.append(el('div', {class: 'adder-h', text: 'چیز دیگه یا مقدار دقیق؟ این‌جا بنویس'}), search, sugg, pick, manual, list);
+    paintList();
+    return wrap;
+  }
+
   function renderFood() {
     const box = $('foodBody'); box.replaceChildren();
     if (!state.meals) state.meals = {};
     if (!Array.isArray(state.boosts)) state.boosts = [];
+    if (!Array.isArray(state.foods)) state.foods = [];
     for (const m of MEALS) {
       const opts = el('div', {class: 'opts'});
       const repaint = () => opts.querySelectorAll('.opt').forEach(b => b.setAttribute('aria-pressed', String(b.id === 'opt-' + state.meals[m.k] || b.id === `opt-${m.k}-${state.meals[m.k]}`)));
-      const pick = id => { state.meals[m.k] = state.meals[m.k] === id ? null : id; repaint(); paintProtein(); saveDraft(); };
-      for (const o of m.opts) opts.append(optBtn(o.id, o.n, o.a, o.p, state.meals[m.k] === o.id, () => pick(o.id)));
-      opts.append(optBtn(`${m.k}-other`, m.k === 'sw' ? 'بیشتر از سهمیه خوردم' : 'چیز دیگه‌ای خوردم (توی یادداشت بنویس)', '', 0, state.meals[m.k] === 'other', () => pick('other'), true));
-      opts.append(optBtn(`${m.k}-skip`, m.k === 'sw' ? 'امروز شیرینی نخوردم' : 'نخوردم', '', 0, state.meals[m.k] === 'skip', () => pick('skip'), true));
+      const pick = id => { state.meals[m.k] = state.meals[m.k] === id ? null : id; repaint(); paintTotals(); saveDraft(); };
+      for (const o of m.opts) opts.append(optBtn(o.id, o.n, o.a, o.k, o.p, state.meals[m.k] === o.id, () => pick(o.id)));
+      opts.append(optBtn(`${m.k}-skip`, m.k === 'sw' ? 'امروز شیرینی نخوردم' : 'نخوردم', '', 0, 0, state.meals[m.k] === 'skip', () => pick('skip'), true));
       repaint();
       box.append(el('section', {}, [
-        el('h2', {}, [document.createTextNode(m.n), m.when ? el('span', {class: 'dur', text: m.when}) : null]),
-        el('div', {class: 'card'}, [el('div', {class: 'rule', text: m.rule}), opts])
+        el('h2', {}, [document.createTextNode(m.n), el('span', {class: 'dur', id: 'sum-' + m.k, text: m.when})]),
+        el('div', {class: 'card'}, [el('div', {class: 'rule', text: m.rule}), opts, adder(m.k)])
       ]));
     }
     const bopts = el('div', {class: 'opts'});
     for (const b of BOOSTS) {
-      bopts.append(optBtn(b.id, b.n, '', b.p, state.boosts.includes(b.id), e => {
+      bopts.append(optBtn(b.id, b.n, '', b.k, b.p, state.boosts.includes(b.id), e => {
         const i = state.boosts.indexOf(b.id);
         if (i >= 0) state.boosts.splice(i, 1); else state.boosts.push(b.id);
         e.currentTarget.setAttribute('aria-pressed', String(i < 0));
-        paintProtein(); saveDraft();
+        paintTotals(); saveDraft();
       }));
     }
     box.append(el('section', {}, [
       el('h2', {}, [document.createTextNode('پروتئین اضافه'), el('span', {class: 'dur', text: 'هر چند تا لازم شد'})]),
-      el('div', {class: 'card'}, [el('p', {class: 'hint', text: 'اگه نوار بالا به ۱۵۰ نرسید، یکی‌دو تا از این‌ها رو به یه وعده اضافه کن.'}), bopts])
+      el('div', {class: 'card'}, [el('p', {class: 'hint', text: 'اگه نوار پروتئین به ۱۵۰ نرسید، یکی‌دو تا از این‌ها رو به یه وعده اضافه کن.'}), bopts])
     ]));
-    paintProtein();
+    box.append(el('section', {}, [
+      el('h2', {}, [document.createTextNode('خارج از وعده‌ها'), el('span', {class: 'dur', text: 'تنقلات، نوشیدنی، قند چای'})]),
+      el('div', {class: 'card'}, [adder('x')])
+    ]));
+    paintTotals();
   }
 
   function renderAll() { renderHeader(); renderChips(); renderSession(); fillDaily(); renderFood(); renderHist(); }
