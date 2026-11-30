@@ -132,6 +132,9 @@ textarea{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-
 textarea:focus{outline:none;border-color:var(--accent)}
 .kind{display:flex;gap:6px;flex-wrap:wrap}
 .kind button{flex:1 1 30%}
+#sleep button{flex:1 1 22%}
+#pain button{flex:1 1 18%;padding-inline:4px;font-size:13.5px}
+.kind.ten button{flex:1 1 16%}
 .big-note{font-size:14px;line-height:1.85;display:grid;gap:4px}
 .big-note b{color:var(--fg)}
 
@@ -237,8 +240,19 @@ textarea:focus{outline:none;border-color:var(--accent)}
           <div class="q"><label for="inWeight">وزن صبح</label><div class="field"><input id="inWeight" inputmode="decimal" autocomplete="off" placeholder="مثلاً 95.4"><span>kg</span></div></div>
           <div class="q" id="waistRow"><label for="inWaist">دور کمر (جمعه)</label><div class="field"><input id="inWaist" inputmode="decimal" autocomplete="off" placeholder="مثلاً 109"><span>cm</span></div></div>
         </div>
+        <div class="q"><span class="qlbl">خواب دیشب</span><div class="kind" id="sleep"></div></div>
+        <div class="q"><span class="qlbl">درد یا ناراحتی</span><div class="kind" id="pain"></div></div>
         <div class="q"><span class="qlbl">حس امروز (۱ بد، ۵ عالی)</span><div class="feel" id="feel"></div></div>
         <div class="q"><label for="inNote">درد، مشکل یا هر چیزی که باید بدونم</label><textarea id="inNote" placeholder="مثلاً: کمی بدن‌درد پا"></textarea></div>
+      </div>
+    </section>
+    <section id="weeklyBox" hidden>
+      <h2><span class="step">جمعه</span>چکاپ هفتگی</h2>
+      <div class="card">
+        <p class="hint">سه سؤال درباره‌ی کل این هفته. مربیت برنامه‌ی هفته‌ی بعد رو با همین تنظیم می‌کنه.</p>
+        <div class="q"><label for="wkHard">سخت‌ترین چیز این هفته چی بود؟</label><textarea id="wkHard" placeholder="مثلاً: شب‌ها هوس تنقلات، یا جلسه‌ی چهارشنبه رو نرسیدم"></textarea></div>
+        <div class="q"><span class="qlbl">چقدر به برنامه پایبند بودی؟ (۱ تا ۱۰)</span><div class="kind ten" id="wkAdh"></div></div>
+        <div class="q"><span class="qlbl">انرژی این هفته (۱ کم، ۵ عالی)</span><div class="feel" id="wkEnergy"></div></div>
       </div>
     </section>
   </main>
@@ -744,7 +758,7 @@ window.__gymdb = (() => {
   const targetText = () => (wk === 1 ? 'سبزِ رو به زرد (فقط تکرار آخر یه کم سخت بشه) و فقط ۲ ست' : 'زرد (۲ تا ۳ تکرار آخر سخت، فرم تمیز)');
 
   /* ---------- state ---------- */
-  const blank = () => ({date: DATE, type: planned(D), week: wk, ex: {}, warm: [], cool: [], meals: {}, boosts: [], foods: [],
+  const blank = () => ({date: DATE, type: planned(D), week: wk, ex: {}, warm: [], cool: [], meals: {}, boosts: [], foods: [], sleep: null, pain: [], weekly: {},
     cardio: {kind: dow === 0 ? 'incline' : 'bike', min: null},
     weight: null, waist: null, steps: null, protein: null, sweets: null, feel: null, note: ''});
   let state, touched = false;
@@ -765,7 +779,7 @@ window.__gymdb = (() => {
 
   function fromLog(l) {
     return Object.assign(blank(), l, {ex: JSON.parse(JSON.stringify(l.ex || {})), warm: (l.warm || []).slice(), cool: (l.cool || []).slice(),
-      meals: Object.assign({}, l.meals || {}), boosts: (l.boosts || []).slice(), foods: JSON.parse(JSON.stringify(l.foods || [])),
+      meals: Object.assign({}, l.meals || {}), boosts: (l.boosts || []).slice(), foods: JSON.parse(JSON.stringify(l.foods || [])), pain: (l.pain || []).slice(), weekly: Object.assign({}, l.weekly || {}),
       cardio: Object.assign(blank().cardio, l.cardio || {})});
   }
   function loadState() {
@@ -800,6 +814,7 @@ window.__gymdb = (() => {
     $('backToday').hidden = DATE === TODAY;
     $('weekBadge').textContent = week < 1 ? 'قبل از شروع فاز ۱' : week > 4 ? 'بعد از فاز ۱' : `فاز ۱ · هفته‌ی ${fa(wk)}`;
     $('waistRow').hidden = dow !== 5;
+    $('weeklyBox').hidden = dow !== 5;
     const days = $('days'); days.replaceChildren();
     for (let i = 0; i < 7; i++) {
       const x = addDays(stripStart, i), xs = ymd(x), p = planned(x), log = byDate[xs];
@@ -1005,10 +1020,34 @@ window.__gymdb = (() => {
   const paintFeel = () => feelBox.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(state.feel === +b.dataset.v)));
   for (let f = 1; f <= 5; f++) feelBox.append(el('button', {id: 'feel-' + f, 'data-v': f, text: fa(f), onclick: () => { state.feel = state.feel === f ? null : f; paintFeel(); saveDraft(); }}));
   $('inNote').addEventListener('input', e => { state.note = e.target.value; saveDraft(); });
+
+  /* sleep, pain, weekly check-in */
+  const SLEEP = [['<6', 'کمتر از ۶'], ['6-7', '۶ تا ۷'], ['7-8', '۷ تا ۸'], ['8+', 'بیشتر از ۸']];
+  const PAIN = [['none', 'بدون درد'], ['back', 'کمر'], ['knee', 'زانو'], ['shoulder', 'شونه'], ['wrist', 'آرنج/مچ']];
+  const SLEEP_FA = Object.fromEntries(SLEEP), PAIN_FA = Object.fromEntries(PAIN);
+  const paintSleep = () => $('sleep').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(state.sleep === b.dataset.v)));
+  for (const [v, t] of SLEEP) $('sleep').append(el('button', {id: 'sleep-' + v.replace(/[<+]/g, x => x === '<' ? 'lt' : 'p'), 'data-v': v, text: t,
+    onclick: () => { state.sleep = state.sleep === v ? null : v; paintSleep(); saveDraft(); }}));
+  const paintPain = () => $('pain').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((state.pain || []).includes(b.dataset.v))));
+  for (const [v, t] of PAIN) $('pain').append(el('button', {id: 'pain-' + v, 'data-v': v, text: t, onclick: () => {
+    let p = (state.pain || []).slice();
+    if (p.includes(v)) p = p.filter(x => x !== v);
+    else p = v === 'none' ? ['none'] : p.filter(x => x !== 'none').concat(v);
+    state.pain = p; paintPain(); saveDraft();
+    if (v !== 'none' && p.includes(v) && !(state.note || '').trim()) toast('توی یادداشت بنویس کِی و موقع کدوم حرکت درد گرفت');
+  }}));
+  const wkly = () => (state.weekly = state.weekly || {});
+  $('wkHard').addEventListener('input', e => { wkly().hard = e.target.value.slice(0, 600); saveDraft(); });
+  const paintAdh = () => $('wkAdh').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(wkly().adh === +b.dataset.v)));
+  for (let n = 1; n <= 10; n++) $('wkAdh').append(el('button', {id: 'adh-' + n, 'data-v': n, text: fa(n), onclick: () => { wkly().adh = wkly().adh === n ? null : n; paintAdh(); saveDraft(); }}));
+  const paintEn = () => $('wkEnergy').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(wkly().energy === +b.dataset.v)));
+  for (let n = 1; n <= 5; n++) $('wkEnergy').append(el('button', {id: 'en-' + n, 'data-v': n, text: fa(n), onclick: () => { wkly().energy = wkly().energy === n ? null : n; paintEn(); saveDraft(); }}));
+
   function fillDaily() {
     for (const [id, k] of Object.entries(NUMS)) $(id).value = state[k] != null ? state[k] : '';
     $('inNote').value = state.note || '';
-    paintFeel();
+    $('wkHard').value = (state.weekly && state.weekly.hard) || '';
+    paintFeel(); paintSleep(); paintPain(); paintAdh(); paintEn();
   }
 
   /* ---------- timer ---------- */
@@ -1046,7 +1085,8 @@ window.__gymdb = (() => {
       weight: state.weight, waist: state.waist, steps: state.steps, protein: state.protein, sweets: state.sweets, feel: state.feel,
       note: (state.note || '').slice(0, 2000), warm: (state.warm || []).map(Boolean), cool: (state.cool || []).map(Boolean),
       meals: Object.assign({}, state.meals || {}), boosts: (state.boosts || []).slice(), foods: (state.foods || []).slice(0, 120),
-      proteinEst: dayTotals(state).p, kcalEst: dayTotals(state).k};
+      proteinEst: dayTotals(state).p, kcalEst: dayTotals(state).k,
+      sleep: state.sleep || null, pain: (state.pain || []).slice(), weekly: dow === 5 ? Object.assign({}, state.weekly || {}) : null};
     if (isStrength(state.type)) {
       r.ex = {};
       for (const ex of EX[state.type]) {
@@ -1081,7 +1121,14 @@ window.__gymdb = (() => {
       if (own.length) L.push(`  نوشته‌شده: ${own.join(' · ')}`);
       L.push(`  جمع: ${r.kcalEst} کالری · ${r.proteinEst}g پروتئین`);
     }
+    L.push(`خواب دیشب: ${r.sleep ? SLEEP_FA[r.sleep] + ' ساعت' : '—'}`);
+    L.push(`درد: ${r.pain.length ? r.pain.map(x => PAIN_FA[x]).join('، ') : '—'}`);
     L.push(`حس امروز: ${r.feel ?? '—'}${r.note ? ' — ' + r.note : ''}`);
+    if (r.weekly && (r.weekly.hard || r.weekly.adh || r.weekly.energy)) {
+      L.push('— چکاپ هفتگی —');
+      L.push(`سخت‌ترین چیز: ${r.weekly.hard || '—'}`);
+      L.push(`پایبندی: ${r.weekly.adh ?? '—'}/10 · انرژی: ${r.weekly.energy ?? '—'}/5`);
+    }
     return L.join('\n');
   }
 
@@ -1124,6 +1171,8 @@ window.__gymdb = (() => {
       if (isNaN(dt)) continue;
       const bits = [];
       if (l.weight != null) bits.push(`وزن ${fa(l.weight)}`);
+      if (l.sleep) bits.push(`خواب ${SLEEP_FA[l.sleep] || ''}`);
+      if (Array.isArray(l.pain) && l.pain.some(x => x !== 'none')) bits.push('درد: ' + l.pain.filter(x => x !== 'none').map(x => PAIN_FA[x]).join('، '));
       if (l.waist != null) bits.push(`کمر ${fa(l.waist)}`);
       if (l.steps != null) bits.push(`${fa(l.steps)} قدم`);
       if (l.kcalEst) bits.push(`${fa(l.kcalEst)} کالری`);
