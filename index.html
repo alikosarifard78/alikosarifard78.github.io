@@ -92,6 +92,7 @@ h2 .dur{font-family:var(--f-body);font-size:12.5px;font-weight:500;color:var(--m
 .ex-meta{color:var(--muted);font-size:13px}
 .last{font-size:13px;background:var(--soft);border-radius:10px;padding:7px 10px;display:grid;gap:2px}
 .last .adv{font-weight:700}
+.crow{display:grid;grid-template-columns:8.5em 1fr;gap:8px;align-items:center}
 .advw{font-weight:800;font-size:14px;color:var(--fg)}
 .adv.up{color:var(--go)} .adv.down{color:var(--stop)} .adv.keep{color:var(--accent)}
 details{font-size:13.5px;color:var(--muted)}
@@ -556,6 +557,17 @@ window.__gymdb = (() => {
   const TYPES = [{id:'A', n:'A'}, {id:'B', n:'B'}, {id:'C', n:'C'}, {id:'cardio', n:'هوازی'}, {id:'rest', n:'استراحت'}];
   const TYPE_FA = {A:'جلسه A', B:'جلسه B', C:'جلسه C', cardio:'هوازی', rest:'استراحت'};
   const CARDIO_KINDS = [{id:'incline', n:'تردمیل سربالایی'}, {id:'bike', n:'دوچرخه'}, {id:'stairs', n:'پله'}];
+  // cardio can be one machine or a mix: minutes per machine (older logs had {kind, min})
+  const cardioParts = c => {
+    const p = Object.assign({}, (c && c.parts) || {});
+    if (c && !Object.keys(p).length && c.kind && c.min != null) p[c.kind] = c.min;
+    return p;
+  };
+  const cardioTotal = c => Object.values(cardioParts(c)).reduce((a, v) => a + (v || 0), 0);
+  const cardioText = c => {
+    const p = cardioParts(c), bits = CARDIO_KINDS.filter(k => p[k.id]).map(k => `${k.n} ${p[k.id]}`);
+    return bits.length ? `${bits.join(' + ')}${bits.length > 1 ? ` = ${cardioTotal(c)}` : ''} دقیقه` : '';
+  };
   const DAY_NAMES = ['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
   const DAY_SHORT = ['ی','د','س','چ','پ','ج','ش'];
 
@@ -617,7 +629,7 @@ window.__gymdb = (() => {
 
   /* ---------- state ---------- */
   const blank = () => ({date: DATE, type: planned(D), week: wk, ex: {}, warm: [], cool: [], meals: {}, boosts: [], foods: [], sleep: null, pain: [], weekly: {},
-    cardio: {kind: dow === 0 ? 'incline' : 'bike', min: null},
+    cardio: {parts: {}},
     weight: null, waist: null, steps: null, protein: null, sweets: null, feel: null, note: ''});
   let state, touched = false;
   let logs = [];       // newest first
@@ -834,24 +846,31 @@ window.__gymdb = (() => {
     } else if (t === 'cardio') {
       box.append(checklist(WARM.cardio, 'warm', 'مرحله‌ی ۱', 'گرم کردن', '۵ دقیقه'));
       const c = state.cardio;
-      const kind = el('div', {class: 'kind'});
-      const paintKind = () => kind.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === c.kind)));
-      for (const k of CARDIO_KINDS) kind.append(el('button', {id: 'kind-' + k.id, 'data-v': k.id, text: k.n, onclick: () => { c.kind = k.id; paintKind(); saveDraft(); }}));
-      paintKind();
-      const minIn = el('input', {id: 'cardioMin', inputmode: 'numeric', autocomplete: 'off', placeholder: fa(cardioMin())});
-      if (c.min != null) minIn.value = c.min;
-      minIn.addEventListener('input', () => { c.min = num(minIn.value); saveDraft(); });
+      c.parts = cardioParts(c);
+      const totalEl = el('div', {class: 'advw'});
+      const paintTotal = () => {
+        const t = cardioTotal(c), goal = cardioMin();
+        totalEl.textContent = t ? `جمع: ${fa(t)} از ${fa(goal)} دقیقه${t >= goal ? ' ✓' : ''}` : `جمع: ۰ از ${fa(goal)} دقیقه`;
+      };
+      const rows = el('div', {class: 'sets'});
+      for (const k of CARDIO_KINDS) {
+        const inp = el('input', {id: 'cmin-' + k.id, inputmode: 'numeric', autocomplete: 'off', placeholder: '۰', 'aria-label': `دقیقه‌ی ${k.n}`});
+        if (c.parts[k.id] != null) inp.value = c.parts[k.id];
+        inp.addEventListener('input', () => { c.parts[k.id] = num(inp.value); paintTotal(); saveDraft(); });
+        rows.append(el('div', {class: 'crow'}, [el('span', {class: 'qlbl', text: k.n}), el('div', {class: 'field'}, [inp, el('span', {text: 'دقیقه'})])]));
+      }
+      paintTotal();
       box.append(el('section', {}, [
         el('h2', {}, [el('span', {class: 'step', text: 'مرحله‌ی ۲'}), document.createTextNode('هوازی Zone 2'), el('span', {class: 'dur', text: `${fa(cardioMin())} دقیقه`})]),
         el('div', {class: 'card'}, [
           el('div', {class: 'big-note'}, [
-            el('div', {}, [el('b', {text: `هدف: ${fa(cardioMin())} دقیقه‌ی پیوسته`})]),
+            el('div', {}, [el('b', {text: `هدف: ${fa(cardioMin())} دقیقه، با یه دستگاه یا ترکیبی`})]),
+            el('div', {text: `ترکیب پیشنهادی: تردمیل سربالایی ${fa(Math.round(cardioMin() / 2))} + پله ${fa(Math.round(cardioMin() / 4))} + دوچرخه ${fa(cardioMin() - Math.round(cardioMin() / 2) - Math.round(cardioMin() / 4))}. بین دستگاه‌ها کمتر از ۲ دقیقه وقفه.`}),
             el('div', {text: 'شدت: بتونی جمله‌ی کامل بگی، ولی آواز نه. ضربان تقریبی ۱۲۰ تا ۱۴۰.'}),
             el('div', {text: 'تردمیل: شیب ۸ تا ۱۲٪، سرعت ۴٫۵ تا ۵٫۵، دستگیره رو نگیر. دوچرخه: مقاومت متوسط، ۷۰ تا ۸۰ دور. پله: آروم و پیوسته.'}),
             el('div', {text: 'فعلاً دویدن نه.'})
           ]),
-          el('div', {class: 'q'}, [el('span', {class: 'qlbl', text: 'چی زدی؟'}), kind]),
-          el('div', {class: 'q'}, [el('label', {for: 'cardioMin', text: 'چند دقیقه؟'}), el('div', {class: 'field'}, [minIn, el('span', {text: 'دقیقه'})])]),
+          el('div', {class: 'q'}, [el('span', {class: 'qlbl', text: 'هر دستگاه چند دقیقه؟ (هر کدوم رو نزدی، خالی بذار)'}), rows, totalEl]),
           el('button', {class: 'play', id: 'cardioTimer', text: `تایمر ${fa(cardioMin())} دقیقه`, onclick: () => startTimer(cardioMin() * 60, 'هوازی')})
         ])
       ]));
@@ -954,7 +973,7 @@ window.__gymdb = (() => {
         if (sets.some(s => s.w != null || s.r != null || s.c)) r.ex[ex.k] = sets;
       }
     }
-    if (state.type === 'cardio') r.cardio = {kind: state.cardio.kind, min: state.cardio.min ?? null};
+    if (state.type === 'cardio') r.cardio = {parts: cardioParts(state.cardio), min: cardioTotal(state.cardio) || null};
     return r;
   }
 
@@ -971,7 +990,7 @@ window.__gymdb = (() => {
       const w = sets.find(s => s.w != null)?.w;
       L.push(`  ${ex.n}${w != null ? ' ' + w : ''}: ${sets.map(s => (s.r ?? '?') + (s.c ? COLOR_EMO[s.c] : '')).join('، ')}`);
     }
-    if (r.cardio) L.push(`  ${CARDIO_KINDS.find(k => k.id === r.cardio.kind)?.n || ''} ${r.cardio.min ?? '?'} دقیقه`);
+    if (r.cardio) L.push(`  ${cardioText(r.cardio) || 'هوازی: دقیقه ثبت نشد'}`);
     if (cList.length) L.push(`  سرد کردن: ${r.cool.filter(Boolean).length}/${cList.length}`);
     L.push(`خواب دیشب: ${r.sleep ? SLEEP_FA[r.sleep] + ' ساعت' : '—'}`);
     L.push(`درد: ${r.pain.length ? r.pain.map(x => PAIN_FA[x]).join('، ') : '—'}`);
@@ -1029,7 +1048,7 @@ window.__gymdb = (() => {
       if (l.steps != null) bits.push(`${fa(l.steps)} قدم`);
       if (l.kcalEst) bits.push(`${fa(l.kcalEst)} کالری`);
       if (l.proteinEst) bits.push(`پروتئین ${fa(l.proteinEst)}g`);
-      if (l.cardio) bits.push(`${CARDIO_KINDS.find(k => k.id === l.cardio.kind)?.n || ''} ${l.cardio.min != null ? fa(l.cardio.min) + ' دقیقه' : ''}`);
+      if (l.cardio) bits.push(fa(cardioText(l.cardio)));
       const lines = bits.length ? [bits.join(' · ')] : [];
       if (l.ex && EX[l.type]) for (const ex of EX[l.type]) {
         const s = l.ex[ex.k]; if (!Array.isArray(s)) continue;
