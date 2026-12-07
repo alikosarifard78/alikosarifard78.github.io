@@ -92,6 +92,7 @@ h2 .dur{font-family:var(--f-body);font-size:12.5px;font-weight:500;color:var(--m
 .ex-meta{color:var(--muted);font-size:13px}
 .last{font-size:13px;background:var(--soft);border-radius:10px;padding:7px 10px;display:grid;gap:2px}
 .last .adv{font-weight:700}
+.advw{font-weight:800;font-size:14px;color:var(--fg)}
 .adv.up{color:var(--go)} .adv.down{color:var(--stop)} .adv.keep{color:var(--accent)}
 details{font-size:13.5px;color:var(--muted)}
 summary{cursor:pointer;font-weight:700;color:var(--fg);font-size:13px}
@@ -364,7 +365,7 @@ window.__gymdb = (() => {
       {k:'bb_rdl', n:'ددلیفت رومانیایی هالتر', s:3, lo:8, hi:10, w:'20 kg (میله‌ی خالی)؛ فقط اگه فرم عالی بود +۵', rest:150, tip:'میله نزدیک پا سُر بخوره پایین، فقط تا زیر زانو. کمر صاف، کشش پشت پا. بالای حرکت باسن رو سفت کن. اگه کمرت اذیت شد متوقف کن و بگو.'},
       {k:'lat_pd', n:'لت سیم‌کش از جلو', s:3, lo:10, hi:12, w:'30 kg', rest:120, tip:'سینه رو به میله، آرنج پایین و عقب.'},
       {k:'incline_db', db:true, n:'پرس بالاسینه دمبل (۳۰ درجه)', s:3, lo:8, hi:12, w:'10 kg هر دست', rest:150, tip:'نیمکت حدود ۳۰ درجه. کتف‌ها جمع.'},
-      {k:'leg_press', n:'پرس پا', s:3, lo:10, hi:15, w:'70 kg', rest:150, tip:'پایین اومدن کنترل‌شده. کمر از صندلی جدا نشه.'},
+      {k:'leg_press', step:10, n:'پرس پا', s:3, lo:10, hi:15, w:'70 kg', rest:150, tip:'پایین اومدن کنترل‌شده. کمر از صندلی جدا نشه.'},
       {k:'db_ohp', db:true, n:'پرس سرشانه دمبل نشسته', s:2, lo:8, hi:12, w:'7.5 kg هر دست', rest:120, tip:'دنده‌ها پایین، کمر قوس زیاد نگیره.'},
       {k:'leg_curl', n:'پشت پا دستگاه', s:3, lo:10, hi:15, w:'15–20 kg', rest:75, tip:'برگشت آروم، ۲ تا ۳ ثانیه.'},
       {k:'cable_crunch', n:'کرانچ سیم‌کش', s:3, lo:12, hi:15, w:'35 kg', rest:75, tip:'ستون فقرات رو جمع کن، از باسن خم نشو.'}
@@ -376,8 +377,8 @@ window.__gymdb = (() => {
       {k:'assist_pullup', n:'بارفیکس کمکی یا لت دست‌جمع', s:3, lo:8, hi:12, w:'—', rest:120, tip:'سینه بالا، آرنج به سمت پهلو.'},
       {k:'leg_ext', n:'جلو پا دستگاه', s:2, lo:12, hi:15, w:'—', rest:75, tip:'بالای حرکت ۱ ثانیه مکث.'},
       {k:'db_curl', db:true, n:'جلو بازو دمبل', s:3, lo:10, hi:12, w:'7.5 kg', rest:75, tip:'بدن تاب نخوره.'},
-      {k:'face_pull', n:'فیس‌پول سیم‌کش', s:2, lo:15, hi:15, w:'سبک', rest:60, tip:'طناب به سمت صورت، آرنج بالا. برای سرشانه‌ی پشتی و فرم بالاتنه.'},
-      {k:'pallof', n:'پالوف پرس', s:3, lo:10, hi:10, w:'سبک، ۱۰ تا هر طرف', rest:60, tip:'ضد چرخش. بدن رو ثابت نگه دار.'}
+      {k:'face_pull', step:2.5, n:'فیس‌پول سیم‌کش', s:2, lo:15, hi:15, w:'سبک', rest:60, tip:'طناب به سمت صورت، آرنج بالا. برای سرشانه‌ی پشتی و فرم بالاتنه.'},
+      {k:'pallof', step:2.5, n:'پالوف پرس', s:3, lo:10, hi:10, w:'سبک، ۱۰ تا هر طرف', rest:60, tip:'ضد چرخش. بدن رو ثابت نگه دار.'}
     ]
   };
   const BIKE = {t:'دوچرخه یا پله، سبک', n:'۵ دقیقه؛ فقط گرم شی و عرق کمی بیاد', d:300};
@@ -739,12 +740,15 @@ window.__gymdb = (() => {
     const w = ws.length ? Math.max(...ws) : null;
     const nextDb = w && ex.db ? DBS.find(x => x > w) : null;
     const prevDb = w && ex.db ? DBS.slice().reverse().find(x => x < w) : null;
+    const step = ex.step || 5;   // machines, cables and barbell: one plate / pin step
+    const upW = ex.db ? nextDb : (w != null ? w + step : null);
+    const downW = ex.db ? prevDb : (w != null && w - step > 0 ? w - step : null);
     const big = !!(nextDb && (nextDb - w) / w > 0.25);
-    if (sets.some(s => s.c === 'r')) return {cls: 'down', t: `دفعه‌ی قبل قرمز داشتی ← وزنه رو کم کن${prevDb ? ` (${fa(prevDb)} کیلو)` : ''}`, w: prevDb || w};
+    if (sets.some(s => s.c === 'r')) return {cls: 'down', t: `دفعه‌ی قبل قرمز داشتی ← وزنه رو کم کن${downW ? ` (${fa(downW)} کیلو)` : ''}`, w: downW || w};
     const enough = sets.length >= Math.min(setsFor(ex), 2);
     const top = big ? ex.hi + 3 : ex.hi;
     if (enough && (sets.every(s => s.r >= top) || (!big && sets.some(s => s.c === 'g')))) {
-      return {cls: 'up', t: ex.db && nextDb ? `وقتشه ← برو ${fa(nextDb)} کیلو` : 'وقتشه ← وزنه رو یه پله ببر بالا', w: nextDb || null};
+      return {cls: 'up', t: upW ? `وقتشه ← برو ${fa(upW)} کیلو` : 'وقتشه ← وزنه رو یه پله ببر بالا', w: upW || w};
     }
     if (big && sets.every(s => s.r >= ex.hi)) return {cls: 'keep', t: `دمبل بعدی (${fa(nextDb)} کیلو) جهش بزرگیه؛ با همین وزنه تکرار رو تا ${fa(top)} برسون، بعد برو بالا`, w};
     return {cls: 'keep', t: 'همین وزنه؛ سعی کن یکی‌دو تکرار بیشتر بزنی', w};
@@ -767,7 +771,8 @@ window.__gymdb = (() => {
     if (last) {
       const parts = last.sets.filter(s => s && (s.w != null || s.r != null)).map(s => `${s.w != null ? fa(s.w) + 'kg' : ''}${s.r != null ? '×' + fa(s.r) : ''}${s.c ? ' ' + COLOR_EMO[s.c] : ''}`);
       adv = adviceFrom(ex, last);
-      lastBox = el('div', {class: 'last'}, [el('div', {text: 'دفعه‌ی قبل: ' + parts.join('  ·  ')}), adv ? el('div', {class: 'adv ' + adv.cls, text: adv.t}) : null]);
+      lastBox = el('div', {class: 'last'}, [el('div', {text: 'دفعه‌ی قبل: ' + parts.join('  ·  ')}), adv ? el('div', {class: 'adv ' + adv.cls, text: adv.t}) : null,
+        adv && adv.w != null && !ex.bw ? el('div', {class: 'advw', text: `وزنه‌ی امروز: ${fa(adv.w)} کیلو`}) : null]);
     } else {
       lastBox = el('div', {class: 'last'}, [el('div', {text: 'وزنه‌ی شروع پیشنهادی: ' + ex.w})]);
     }
