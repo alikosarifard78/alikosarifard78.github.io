@@ -596,6 +596,12 @@ window.__gymdb = (() => {
     const p = cardioParts(c), bits = CARDIO_KINDS.filter(k => p[k.id]).map(k => `${k.n} ${p[k.id]}`);
     return bits.length ? `${bits.join(' + ')}${bits.length > 1 ? ` = ${cardioTotal(c)}` : ''} دقیقه` : '';
   };
+  // a lift as one line. Same weight in every set: «قایقی 35: 12🟡، 10🟡»; different weights: «قایقی: 35×10🟡، 30×12🟡» (no set's weight is lost)
+  const liftLine = (ex, sets, f = String, unit = '', miss = '?') => {
+    const all = sets.map(s => s || {}), ws = [...new Set(all.map(s => s.w).filter(w => w != null))], mixed = ws.length > 1;
+    const one = s => (mixed && s.w != null ? f(s.w) + '×' : '') + (s.r != null ? f(s.r) : miss) + (s.c ? COLOR_EMO[s.c] : '');
+    return `${ex.n}${ws.length === 1 ? ' ' + f(ws[0]) + unit : ''}: ${all.map(one).join('، ')}`;
+  };
   const DAY_NAMES = ['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
   const DAY_SHORT = ['ی','د','س','چ','پ','ج','ش'];
 
@@ -1022,8 +1028,7 @@ window.__gymdb = (() => {
     if (wList.length) L.push(`  گرم کردن: ${r.warm.filter(Boolean).length}/${wList.length}`);
     if (r.ex) for (const ex of EX[r.type]) {
       const sets = r.ex[ex.k]; if (!sets) continue;
-      const w = sets.find(s => s.w != null)?.w;
-      L.push(`  ${ex.n}${w != null ? ' ' + w : ''}: ${sets.map(s => (s.r ?? '?') + (s.c ? COLOR_EMO[s.c] : '')).join('، ')}`);
+      L.push('  ' + liftLine(ex, sets));
     }
     if (r.cardio) L.push(`  ${cardioText(r.cardio) || 'هوازی: دقیقه ثبت نشد'}`);
     if (cList.length) L.push(`  سرد کردن: ${r.cool.filter(Boolean).length}/${cList.length}`);
@@ -1088,8 +1093,7 @@ window.__gymdb = (() => {
       const lines = bits.length ? [bits.join(' · ')] : [];
       if (l.ex && EX[l.type]) for (const ex of EX[l.type]) {
         const s = l.ex[ex.k]; if (!Array.isArray(s)) continue;
-        const w = s.find(x => x && x.w != null)?.w;
-        lines.push(`${ex.n}${w != null ? ' ' + fa(w) + 'kg' : ''}: ${s.map(x => (x && x.r != null ? fa(x.r) : '؟') + (x && x.c ? COLOR_EMO[x.c] : '')).join('، ')}`);
+        lines.push(liftLine(ex, s, fa, 'kg', '؟'));
       }
       const lf = cleanFood(l.food);
       for (const b of FOOD_BOXES) if (lf[b.k]) lines.push(`${b.n}: ${lf[b.k]}`);
