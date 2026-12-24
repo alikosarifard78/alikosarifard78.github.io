@@ -710,7 +710,11 @@ window.__gymdb = (() => {
     const box = $('chips'); box.replaceChildren();
     for (const t of TYPES) {
       box.append(el('button', {class: 'chip', id: 'chip-' + t.id, 'aria-pressed': String(state.type === t.id), text: t.n,
-        onclick: () => { state.type = t.id; saveDraft(); renderChips(); renderSession(); }}));
+        onclick: () => {
+          // warm-up / cool-down ticks belong to one session type; don't carry them to another (gave "6/3")
+          if (state.type !== t.id) { state.warm = []; state.cool = []; }
+          state.type = t.id; saveDraft(); renderChips(); renderSession();
+        }}));
     }
     const p = planned(D);
     const hint = $('sessionHint');
@@ -965,7 +969,7 @@ window.__gymdb = (() => {
   function record() {
     const r = {date: DATE, type: state.type, planned: planned(D), week: wk, savedAt: new Date().toISOString(),
       weight: state.weight, waist: state.waist, steps: state.steps, protein: state.protein, sweets: state.sweets, feel: state.feel,
-      note: (state.note || '').slice(0, 2000), warm: (state.warm || []).map(Boolean), cool: (state.cool || []).map(Boolean),
+      note: (state.note || '').slice(0, 2000), warm: (state.warm || []).slice(0, (WARM[state.type] || []).length).map(Boolean), cool: (state.cool || []).slice(0, (COOL[state.type] || []).length).map(Boolean),
       sleep: state.sleep || null, pain: (state.pain || []).slice(), weekly: dow === 5 ? Object.assign({}, state.weekly || {}) : null};
     if (isStrength(state.type)) {
       r.ex = {};
