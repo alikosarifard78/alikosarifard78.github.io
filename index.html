@@ -199,6 +199,9 @@ textarea:focus{outline:none;border-color:var(--accent)}
 .eaten .eq{color:var(--muted);font-size:12.5px;white-space:nowrap}
 .eaten .ev{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 .del{border:0;background:var(--stop-soft);color:var(--stop);border-radius:8px;width:26px;height:26px;font-weight:800;padding:0}
+.flbl{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:28px}
+.same{border:0;background:none;color:var(--fg);font-weight:700;font-size:13px;padding:4px 0;text-decoration:underline;text-underline-offset:4px}
+.foodta{min-height:56px;font-size:16px;line-height:1.6}
 .mcard{padding:0;gap:0}
 .mcard summary{list-style:none;padding:14px;display:grid;gap:2px;cursor:pointer}
 .mcard summary::-webkit-details-marker{display:none}
@@ -208,6 +211,8 @@ textarea:focus{outline:none;border-color:var(--accent)}
 .msum{font-family:var(--f-display);font-size:20px;font-weight:400;color:var(--fg)}
 .mgoal{font-size:12.5px;color:var(--muted);font-weight:500;padding-inline-end:24px}
 .mcard .mlist{padding:0 14px 14px}
+.mbody{display:grid;gap:10px;padding:0 14px 14px}
+.mcard .mbody .mlist{padding:0}
 .mlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .mrow{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:10px;padding:8px 10px}
 .mtext{flex:1;min-width:0;display:grid;line-height:1.55}
@@ -239,7 +244,7 @@ textarea:focus{outline:none;border-color:var(--accent)}
     </div>
     <div class="views" role="tablist">
       <button id="tabToday" role="tab" aria-selected="true">تمرین</button>
-      <button id="tabFood" role="tab" aria-selected="false">منوی غذا</button>
+      <button id="tabFood" role="tab" aria-selected="false">غذا</button>
       <button id="tabHist" role="tab" aria-selected="false">سابقه</button>
     </div>
   </header>
@@ -261,6 +266,7 @@ textarea:focus{outline:none;border-color:var(--accent)}
         <div class="q"><span class="qlbl">خواب دیشب</span><div class="kind" id="sleep"></div></div>
         <div class="q"><span class="qlbl">درد یا ناراحتی</span><div class="kind" id="pain"></div></div>
         <div class="q"><span class="qlbl">حس امروز (۱ بد، ۵ عالی)</span><div class="feel" id="feel"></div></div>
+        <div class="q"><span class="qlbl">غذا</span><button class="btn ghost" id="goFood">غذای این روز رو هنوز ننوشتی</button></div>
         <div class="q"><label for="inNote">درد، مشکل یا هر چیزی که باید بدونم</label><textarea id="inNote" placeholder="مثلاً: کمی بدن‌درد پا"></textarea></div>
       </div>
     </section>
@@ -556,6 +562,26 @@ window.__gymdb = (() => {
   ];
   const BOOSTS = [['۱ لیوان شیر یا دوغ', 8], ['۱ کاسه ماست کنار غذا', 7], ['۲ تخم‌مرغ آب‌پز', 12], ['۱ اسکوپ وی', 24], ['یه کف دست مرغ یا گوشت اضافه', 24]];
 
+  /* ---------- food report (from 2026-12-24): one free-text line per meal; the coach does the maths ---------- */
+  const FOOD_BOXES = [
+    {k: 'b', n: 'صبحانه', ph: 'مثلاً: ۳ تخم‌مرغ، ۱ ورق لواش، چای با ۲ قند'},
+    {k: 'l', n: 'ناهار', ph: 'مثلاً: قیمه، ۱۰ قاشق برنج، ماست'},
+    {k: 'd', n: 'شام', ph: 'مثلاً: ۲ تا کتلت، ۱ ورق لواش، سالاد'},
+    {k: 'x', n: 'بین وعده‌ها', ph: 'میوه، تنقلات، نوشیدنی. مثلاً: یه چیپس کوچیک، یه نسکافه'}
+  ];
+  const cleanFood = f => {
+    const o = {};
+    for (const b of FOOD_BOXES) {
+      const t = String((f || {})[b.k] || '').replace(/\s*\n+\s*/g, '، ').trim().slice(0, 600);
+      if (t) o[b.k] = t;
+    }
+    return o;
+  };
+  const foodLines = f => {
+    const c = cleanFood(f);
+    return Object.keys(c).length ? ['غذا:'].concat(FOOD_BOXES.map(b => `  ${b.n}: ${c[b.k] || '—'}`)) : ['غذا: —'];
+  };
+
   const TYPES = [{id:'A', n:'A'}, {id:'B', n:'B'}, {id:'C', n:'C'}, {id:'cardio', n:'هوازی'}, {id:'rest', n:'استراحت'}];
   const TYPE_FA = {A:'جلسه A', B:'جلسه B', C:'جلسه C', cardio:'هوازی', rest:'استراحت'};
   const CARDIO_KINDS = [{id:'incline', n:'تردمیل سربالایی'}, {id:'bike', n:'دوچرخه'}, {id:'stairs', n:'پله'}];
@@ -631,7 +657,7 @@ window.__gymdb = (() => {
   const targetText = () => (wk === 1 ? 'سبزِ رو به زرد (فقط تکرار آخر یه کم سخت بشه) و فقط ۲ ست' : 'زرد (۲ تا ۳ تکرار آخر سخت، فرم تمیز)');
 
   /* ---------- state ---------- */
-  const blank = () => ({date: DATE, type: planned(D), week: wk, ex: {}, warm: [], cool: [], meals: {}, boosts: [], foods: [], sleep: null, pain: [], weekly: {},
+  const blank = () => ({date: DATE, type: planned(D), week: wk, ex: {}, warm: [], cool: [], meals: {}, boosts: [], foods: [], food: {}, sleep: null, pain: [], weekly: {},
     cardio: {parts: {}},
     weight: null, waist: null, steps: null, protein: null, sweets: null, feel: null, note: ''});
   let state, touched = false;
@@ -652,7 +678,7 @@ window.__gymdb = (() => {
 
   function fromLog(l) {
     return Object.assign(blank(), l, {ex: JSON.parse(JSON.stringify(l.ex || {})), warm: (l.warm || []).slice(), cool: (l.cool || []).slice(),
-      meals: Object.assign({}, l.meals || {}), boosts: (l.boosts || []).slice(), foods: JSON.parse(JSON.stringify(l.foods || [])), pain: (l.pain || []).slice(), weekly: Object.assign({}, l.weekly || {}),
+      meals: Object.assign({}, l.meals || {}), boosts: (l.boosts || []).slice(), foods: JSON.parse(JSON.stringify(l.foods || [])), food: Object.assign({}, l.food || {}), pain: (l.pain || []).slice(), weekly: Object.assign({}, l.weekly || {}),
       cardio: Object.assign(blank().cardio, l.cardio || {})});
   }
   function loadState() {
@@ -973,6 +999,7 @@ window.__gymdb = (() => {
     const r = {date: DATE, type: state.type, planned: planned(D), week: wk, savedAt: new Date().toISOString(),
       weight: state.weight, waist: state.waist, steps: state.steps, protein: state.protein, sweets: state.sweets, feel: state.feel,
       note: (state.note || '').slice(0, 2000), warm: (state.warm || []).slice(0, (WARM[state.type] || []).length).map(Boolean), cool: (state.cool || []).slice(0, (COOL[state.type] || []).length).map(Boolean),
+      food: cleanFood(state.food),
       sleep: state.sleep || null, pain: (state.pain || []).slice(), weekly: dow === 5 ? Object.assign({}, state.weekly || {}) : null};
     if (isStrength(state.type)) {
       r.ex = {};
@@ -1000,6 +1027,7 @@ window.__gymdb = (() => {
     }
     if (r.cardio) L.push(`  ${cardioText(r.cardio) || 'هوازی: دقیقه ثبت نشد'}`);
     if (cList.length) L.push(`  سرد کردن: ${r.cool.filter(Boolean).length}/${cList.length}`);
+    L.push(...foodLines(r.food));
     L.push(`خواب دیشب: ${r.sleep ? SLEEP_FA[r.sleep] + ' ساعت' : '—'}`);
     L.push(`درد: ${r.pain.length ? r.pain.map(x => PAIN_FA[x]).join('، ') : '—'}`);
     L.push(`حس امروز: ${r.feel ?? '—'}${r.note ? ' — ' + r.note : ''}`);
@@ -1013,7 +1041,7 @@ window.__gymdb = (() => {
 
   $('btnCopy').addEventListener('click', async () => {
     const txt = reportText();
-    try { await navigator.clipboard.writeText(txt); toast('گزارش کپی شد؛ توی چت بفرست'); }
+    try { await navigator.clipboard.writeText(txt); toast(Object.keys(cleanFood(state.food)).length ? 'گزارش کپی شد؛ توی چت بفرست' : 'گزارش کپی شد، ولی غذای این روز رو ننوشتی'); }
     catch (e) {
       const old = $('copyBox'); if (old) old.remove();
       const ta = el('textarea', {readonly: 'readonly', id: 'copyTa'}); ta.value = txt; ta.style.minHeight = '200px';
@@ -1063,6 +1091,8 @@ window.__gymdb = (() => {
         const w = s.find(x => x && x.w != null)?.w;
         lines.push(`${ex.n}${w != null ? ' ' + fa(w) + 'kg' : ''}: ${s.map(x => (x && x.r != null ? fa(x.r) : '؟') + (x && x.c ? COLOR_EMO[x.c] : '')).join('، ')}`);
       }
+      const lf = cleanFood(l.food);
+      for (const b of FOOD_BOXES) if (lf[b.k]) lines.push(`${b.n}: ${lf[b.k]}`);
       box.append(el('button', {class: 'card', style: 'text-align:start;width:100%', id: 'h-' + l.date, onclick: () => { setDate(dt); show('today'); }}, [
         el('div', {class: 'h-top'}, [el('span', {class: 'h-date', text: `${DAY_NAMES[dt.getDay()]} ${faDate(dt, {day: 'numeric', month: 'long'})}`}), el('span', {class: 'h-type', text: TYPE_FA[l.type] || '—'})]),
         ...lines.map(t => el('div', {class: 'h-line', text: t}))
@@ -1080,10 +1110,42 @@ window.__gymdb = (() => {
   }
   $('tabToday').addEventListener('click', () => show('today'));
   $('tabFood').addEventListener('click', () => show('food'));
+  $('goFood').addEventListener('click', () => show('food'));
   $('tabHist').addEventListener('click', () => show('hist'));
 
-  /* ---------- food view: a menu to choose from, nothing to log ---------- */
-  let menuShift = 0;
+  /* ---------- food view: what the user ate (free text), then ideas to choose from ---------- */
+  let menuShift = 0, menuOpen = false;
+  function foodOf(d) {
+    const key = ymd(d), l = byDate[key], dr = readDraft(key);
+    return cleanFood((dr && (!l || (dr.updatedAt || '') > (l.savedAt || '')) ? dr : l || {}).food);
+  }
+  function paintFood() {
+    const y = foodOf(addDays(D, -1)), cur = cleanFood(state.food), n = Object.keys(cur).length;
+    for (const b of FOOD_BOXES) { const s = $('same-' + b.k); if (s) s.hidden = !(y[b.k] && !cur[b.k]); }
+    $('goFood').textContent = n ? `${fa(n)} بخش از ${fa(FOOD_BOXES.length)} تا نوشته شده` : 'غذای این روز رو هنوز ننوشتی';
+  }
+  function foodInputs() {
+    return el('section', {}, [
+      el('h2', {}, [document.createTextNode(DATE === TODAY ? 'امروز چی خوردی؟' : `${DAY_NAMES[dow]} چی خوردی؟`), el('span', {class: 'dur', text: 'یه خط برای هر وعده'})]),
+      el('div', {class: 'card'}, [
+        el('p', {class: 'hint', text: 'با زبون خودت بنویس و مقدار تقریبی رو هم بگو: قاشق، عدد، کف دست، لیوان. نوشیدنی و سس رو هم بنویس. کالری نمی‌خواد؛ حسابش با مربیه.'}),
+        ...FOOD_BOXES.map(b => {
+          const ta = el('textarea', {id: 'food-' + b.k, class: 'foodta', placeholder: b.ph, rows: '2', maxlength: '600'});
+          ta.value = (state.food || {})[b.k] || '';
+          const put = v => { state.food = Object.assign({}, state.food, {[b.k]: v}); saveDraft(); paintFood(); };
+          ta.addEventListener('input', () => put(ta.value));
+          return el('div', {class: 'q'}, [
+            el('div', {class: 'flbl'}, [
+              el('label', {for: 'food-' + b.k, text: b.n}),
+              el('button', {class: 'same', id: 'same-' + b.k, hidden: 'hidden', 'aria-label': `${b.n}: مثل دیروز`, text: 'مثل دیروز',
+                onclick: () => { ta.value = foodOf(addDays(D, -1))[b.k] || ''; put(ta.value); ta.focus(); }})
+            ]),
+            ta
+          ]);
+        })
+      ])
+    ]);
+  }
   function dayMenu() {
     const di = Math.floor(D.getTime() / 86400000);
     return MEALS.map((m, mi) => m.opts[((di + menuShift) * (mi * 2 + 3) + mi * 5) % m.opts.length]);
@@ -1103,14 +1165,20 @@ window.__gymdb = (() => {
       el('div', {class: 'mtext'}, [el('span', {class: 'mmeal', text: MEALS[i].n}), el('span', {class: 'on', text: o.n}), el('span', {class: 'oa', text: o.a})]),
       el('span', {class: 'op', text: `${fa(o.k)} · ${fa(o.p)}g`})
     ])));
+    box.append(foodInputs());
     box.append(el('section', {}, [
-      el('h2', {}, [document.createTextNode('منوی پیشنهادی این روز'), el('span', {class: 'dur', text: `~${fa(tk)} کالری · ${fa(tp)}g پروتئین`})]),
-      el('div', {class: 'card'}, [
+      el('h2', {text: 'ایده می‌خوای؟'}),
+      el('p', {class: 'hint', text: 'اجباری نیست؛ فقط برای وقتی که نمی‌دونی چی بخوری.'}),
+      el('details', {class: 'card mcard', id: 'menu-day', open: menuOpen ? 'open' : null, ontoggle: e => { menuOpen = e.currentTarget.open; }}, [
+        el('summary', {}, [el('span', {class: 'msum', text: 'منوی پیشنهادی این روز'}), el('span', {class: 'mgoal', text: `~${fa(tk)} کالری · ${fa(tp)}g پروتئین`})]),
+        el('div', {class: 'mbody'}, [
         today,
         el('div', {class: 'bar-in'}, [el('button', {class: 'btn ghost', id: 'menuNext', style: 'flex:1', text: 'یه منوی دیگه', onclick: () => { menuShift++; renderFood(); }})]),
         el('p', {class: 'hint', text: 'این فقط یه پیشنهاده. هر وعده رو می‌تونی با هر کدوم از ۲۰ گزینه‌ی همون وعده (پایین) عوض کنی؛ همه هم‌ارزشن. با سهمیه‌ی شیرینی، روز حدود ۲۰۰۰ تا ۲۲۵۰ کالری می‌شه.'})
+        ])
       ])
     ]));
+    paintFood();
     box.append(el('section', {}, [el('div', {class: 'rule', text: 'قانون هر وعده: نصف بشقاب سالاد یا سبزی (اول این) · پروتئین اصلی · فقط یه نشاسته (برنج یا نون یا سیب‌زمینی) · نوشابه فقط زیرو.'})]));
     for (const m of MEALS) {
       const list = el('ul', {class: 'mlist'});
@@ -1157,7 +1225,7 @@ window.__gymdb = (() => {
       byDate = {}; for (const l of logs) byDate[l.date] = l;
       const cur = byDate[DATE];
       if (!touched && cur && cur.savedAt !== state.savedAt) { loadState(); renderChips(); renderSession(); fillDaily(); renderFood(); }
-      renderHeader(); renderHist();
+      renderHeader(); renderHist(); paintFood();
     }, () => { clearTimeout(slow); status('سابقه بارگذاری نشد. ذخیره رو امتحان کن یا گزارش رو کپی کن.'); });
   })();
 })();
