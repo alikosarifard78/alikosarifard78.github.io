@@ -1234,10 +1234,13 @@ window.__gymdb = (() => {
     const slow = setTimeout(() => status('اتصال کُنده؛ سابقه هنوز نرسیده. ذخیره کار می‌کنه.'), 10000);
     db.collection('logs').orderBy('date', 'desc').limit(150).onSnapshot(snap => {
       if (!snap.metadata.fromCache) clearTimeout(slow);
+      const firstHistory = !logs.length;
       logs = snap.docs.map(d => d.data()).filter(l => l && typeof l.date === 'string');
       byDate = {}; for (const l of logs) byDate[l.date] = l;
       const cur = byDate[DATE];
       if (!touched && cur && cur.savedAt !== state.savedAt) { loadState(); renderChips(); renderSession(); fillDaily(); renderFood(); }
+      // New days render before the first history snapshot. Keep any draft inputs.
+      else if (firstHistory && logs.length && isStrength(state.type)) renderSession();
       renderHeader(); renderHist(); paintFood();
     }, () => { clearTimeout(slow); status('سابقه بارگذاری نشد. ذخیره رو امتحان کن یا گزارش رو کپی کن.'); });
   })();
