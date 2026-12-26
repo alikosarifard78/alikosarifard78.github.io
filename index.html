@@ -235,7 +235,7 @@ textarea:focus{outline:none;border-color:var(--accent)}
         <div class="day" id="dayName">امروز</div>
         <div class="date"><span id="dateFa"></span> <button class="backtoday" id="backToday" hidden>برگرد به امروز</button></div>
       </div>
-      <div class="badge" id="weekBadge">فاز ۱</div>
+      <div class="badge" id="weekBadge">دفتر باشگاه</div>
     </div>
     <div class="strip">
       <button class="nav" id="prevWeek" aria-label="هفته‌ی قبل">›</button>
@@ -383,7 +383,7 @@ window.__gymdb = (() => {
       {k:'hack', n:'هاک اسکوات یا اسکوات اسمیت', s:3, lo:8, hi:12, w:'سبک شروع کن تا ست زرد بشه', rest:150, tip:'عمق کامل با کنترل.'},
       {k:'db_row', db:true, n:'زیربغل تک‌دمبل خم', s:3, lo:10, hi:12, w:'15 kg', rest:120, tip:'یا روئینگ سینه‌خیز دستگاه. آرنج نزدیک بدن.'},
       {k:'machine_press', n:'پرس سینه دستگاه', s:3, lo:10, hi:12, w:'با چراغ ست تنظیم کن', rest:120, tip:'کتف‌ها به پشتی چسبیده.'},
-      {k:'assist_pullup', n:'بارفیکس کمکی یا لت دست‌جمع', s:3, lo:8, hi:12, w:'—', rest:120, tip:'سینه بالا، آرنج به سمت پهلو.'},
+      {k:'assist_pullup', n:'بارفیکس کمکی یا لت دست‌جمع', phase2Name:'لت دست‌جمع', s:3, lo:8, hi:12, w:'—', rest:120, tip:'سینه بالا، آرنج به سمت پهلو.'},
       {k:'leg_ext', n:'جلو پا دستگاه', s:2, lo:12, hi:15, w:'—', rest:75, tip:'بالای حرکت ۱ ثانیه مکث.'},
       {k:'db_curl', db:true, n:'جلو بازو دمبل', s:3, lo:10, hi:12, w:'7.5 kg', rest:75, tip:'بدن تاب نخوره.'},
       {k:'face_pull', n:'فیس‌پول سیم‌کش', s:2, lo:15, hi:15, w:'سبک', rest:60, tip:'طناب به سمت صورت، آرنج بالا. برای سرشانه‌ی پشتی و فرم بالاتنه.'},
@@ -597,10 +597,11 @@ window.__gymdb = (() => {
     return bits.length ? `${bits.join(' + ')}${bits.length > 1 ? ` = ${cardioTotal(c)}` : ''} دقیقه` : '';
   };
   // a lift as one line. Same weight in every set: «قایقی 35: 12🟡، 10🟡»; different weights: «قایقی: 35×10🟡، 30×12🟡» (no set's weight is lost)
-  const liftLine = (ex, sets, f = String, unit = '', miss = '?') => {
+  const exerciseName = (ex, w) => w >= 5 && ex.phase2Name ? ex.phase2Name : ex.n;
+  const liftLine = (ex, sets, f = String, unit = '', miss = '?', w = 1) => {
     const all = sets.map(s => s || {}), ws = [...new Set(all.map(s => s.w).filter(w => w != null))], mixed = ws.length > 1;
     const one = s => (mixed && s.w != null ? f(s.w) + '×' : '') + (s.r != null ? f(s.r) : miss) + (s.c ? COLOR_EMO[s.c] : '');
-    return `${ex.n}${ws.length === 1 ? ' ' + f(ws[0]) + unit : ''}: ${all.map(one).join('، ')}`;
+    return `${exerciseName(ex, w)}${ws.length === 1 ? ' ' + f(ws[0]) + unit : ''}: ${all.map(one).join('، ')}`;
   };
   const DAY_NAMES = ['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
   const DAY_SHORT = ['ی','د','س','چ','پ','ج','ش'];
@@ -654,12 +655,20 @@ window.__gymdb = (() => {
     if (w === 0 || w === 2) return 'cardio';
     return 'rest';
   }
-  const weekOf = d => Math.floor(dayDiff(d, PHASE_START) / 7) + 1;
+  // Persist consecutive program weeks. Phase 2 starts on Saturday, one day early.
+  const weekOf = d => d < FIXED_FROM ? Math.floor(dayDiff(d, PHASE_START) / 7) + 1 : 5 + Math.floor(dayDiff(d, FIXED_FROM) / 7);
+  const programWeek = d => Math.min(8, Math.max(1, weekOf(d)));
+  const phaseLabel = d => {
+    const w = weekOf(d);
+    if (w < 1) return 'قبل از شروع فاز ۱';
+    if (w > 8) return 'ادامه‌ی فاز ۲';
+    return w <= 4 ? `فاز ۱ · هفته‌ی ${fa(w)}` : `فاز ۲ · هفته‌ی ${fa(w - 4)}`;
+  };
 
   /* ---------- per-date context ---------- */
   let D, DATE, dow, week, wk;
-  const setsFor = ex => (wk === 1 ? Math.min(2, ex.s) : ex.s);
-  const cardioMin = () => [30, 35, 40, 45][wk - 1];
+  const setsFor = ex => (wk === 1 ? Math.min(2, ex.s) : wk >= 5 ? 3 : ex.s);
+  const cardioMin = () => [30, 35, 40, 45][Math.min(4, wk) - 1];
   const targetText = () => (wk === 1 ? 'سبزِ رو به زرد (فقط تکرار آخر یه کم سخت بشه) و فقط ۲ ست' : 'زرد (۲ تا ۳ تکرار آخر سخت، فرم تمیز)');
 
   /* ---------- state ---------- */
@@ -697,7 +706,7 @@ window.__gymdb = (() => {
   function setDate(d) {
     clearTimeout(draftT);
     if (state && touched) { try { localStorage.setItem(draftKey(), JSON.stringify(state)); } catch (e) {} }
-    D = d; DATE = ymd(d); dow = d.getDay(); week = weekOf(d); wk = Math.min(Math.max(week, 1), 4);
+    D = d; DATE = ymd(d); dow = d.getDay(); week = weekOf(d); wk = programWeek(d);
     stripStart = addDays(d, -((dow + 1) % 7));
     loadState();
     renderAll();
@@ -717,7 +726,7 @@ window.__gymdb = (() => {
     $('dayName').textContent = DATE === TODAY ? `امروز، ${DAY_NAMES[dow]}` : DAY_NAMES[dow];
     $('dateFa').textContent = faDate(D, {day: 'numeric', month: 'long', year: 'numeric'});
     $('backToday').hidden = DATE === TODAY;
-    $('weekBadge').textContent = week < 1 ? 'قبل از شروع فاز ۱' : week > 4 ? 'بعد از فاز ۱' : `فاز ۱ · هفته‌ی ${fa(wk)}`;
+    $('weekBadge').textContent = phaseLabel(D);
     $('waistRow').hidden = dow !== 5;
     $('weeklyBox').hidden = dow !== 5;
     const days = $('days'); days.replaceChildren();
@@ -815,7 +824,7 @@ window.__gymdb = (() => {
     const head = el('div', {class: 'ex-head'}, [
       el('div', {class: 'num', text: fa(i + 1)}),
       el('div', {class: 'ex-title'}, [
-        el('div', {class: 'ex-name', text: ex.n}),
+        el('div', {class: 'ex-name', text: exerciseName(ex, wk)}),
         el('div', {class: 'ex-meta', text: `${fa(n)} ست × ${range} تکرار · استراحت ${fa(mmss(ex.rest))}`})
       ])
     ]);
@@ -1028,7 +1037,7 @@ window.__gymdb = (() => {
     if (wList.length) L.push(`  گرم کردن: ${r.warm.filter(Boolean).length}/${wList.length}`);
     if (r.ex) for (const ex of EX[r.type]) {
       const sets = r.ex[ex.k]; if (!sets) continue;
-      L.push('  ' + liftLine(ex, sets));
+      L.push('  ' + liftLine(ex, sets, String, '', '?', wk));
     }
     if (r.cardio) L.push(`  ${cardioText(r.cardio) || 'هوازی: دقیقه ثبت نشد'}`);
     if (cList.length) L.push(`  سرد کردن: ${r.cool.filter(Boolean).length}/${cList.length}`);
@@ -1093,7 +1102,7 @@ window.__gymdb = (() => {
       const lines = bits.length ? [bits.join(' · ')] : [];
       if (l.ex && EX[l.type]) for (const ex of EX[l.type]) {
         const s = l.ex[ex.k]; if (!Array.isArray(s)) continue;
-        lines.push(liftLine(ex, s, fa, 'kg', '؟'));
+        lines.push(liftLine(ex, s, fa, 'kg', '؟', weekOf(dt)));
       }
       const lf = cleanFood(l.food);
       for (const b of FOOD_BOXES) if (lf[b.k]) lines.push(`${b.n}: ${lf[b.k]}`);
